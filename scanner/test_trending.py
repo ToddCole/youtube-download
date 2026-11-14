@@ -64,15 +64,24 @@ class MatchingTest(unittest.TestCase):
     def test_match_fixtures_are_skipped(self):
         self.assertIsNone(trending.classify("england vs japan", ["Nations Championship rugby union"], PAGES))
         self.assertIsNone(trending.classify("broncos v storm", ["NRL"], PAGES))
+        self.assertIsNone(trending.classify("rugby results", ["rugby union"], PAGES))
+
+    def test_car_recall_is_not_a_supplement_story(self):
+        self.assertEqual(trending.topics_for("BMW recalls 720K vehicles over fire risk"), [])
+        self.assertIn("Diet, weight loss and supplements",
+                      trending.topics_for("Male enhancement supplement recalled over undeclared ED ingredient"))
         self.assertIn("Athletes", trending.topics_for("Someone", "Kenyan Olympian"))
 
 
 class SourcesTest(unittest.TestCase):
     def test_google_trends_keeps_only_mfo_matches(self):
         with mock.patch.object(trending, "http_get", return_value=TRENDS_XML):
-            items = trending.google_trends(PAGES)
+            everything = trending.google_trends(PAGES)
+        self.assertEqual(len(everything), 3)  # nothing dropped at the source
+        items = trending._for_mfo(everything, "google")
         terms = {i["term"]: i for i in items}
         self.assertNotIn("magic vs bucks", terms)
+        self.assertEqual(items[0]["term"], "abdul el sayed")  # MFO page first
         self.assertEqual(terms["abdul el sayed"]["mfo_page"]["url"], PAGES[0]["url"])
         self.assertEqual(terms["abdul el sayed"]["traffic"], "2000+")
         self.assertIn("Training and gyms", terms["sam smith"]["topics"])  # from the news headline
@@ -103,13 +112,18 @@ class SourcesTest(unittest.TestCase):
     def test_one_dead_source_does_not_sink_the_others(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(trending, "load_pages", return_value=PAGES), \
-                mock.patch.object(trending, "google_trends", return_value=[{"source": "google", "term": "x", "mfo_page": None}]), \
-                mock.patch.object(trending, "wikipedia", side_effect=TimeoutError("slow")), \
-                mock.patch.object(trending, "netflix", return_value=[]):
+                mock.patch.dict(trending.FETCHERS, {
+                    "google": lambda pages: [{"source": "google", "term": "x", "mfo": True, "mfo_page": None}],
+                    "wikipedia": mock.Mock(side_effect=TimeoutError("slow")),
+                    "netflix": lambda pages: [],
+                    "reddit": mock.Mock(side_effect=trending.SourceSkipped("Reddit keys not set")),
+                    "youtube": mock.Mock(side_effect=trending.SourceSkipped("YouTube key not set")),
+                    "news": lambda pages: []}):
             result = trending.compute(db_path=Path(tmp) / "t.db")
         self.assertEqual(len(result["google"]), 1)
         self.assertEqual(result["wikipedia"], [])
-        self.assertEqual(len(result["errors"]), 1)
+        self.assertEqual(len(result["errors"]), 1)  # skipped keys aren't errors
+        self.assertEqual(len(result["skipped"]), 2)
 
 
 class StorageTest(unittest.TestCase):
@@ -175,6 +189,103 @@ class FreeDayTest(unittest.TestCase):
             dt.now.return_value = datetime(2026, 11, 14, 10, 5)
             with mock.patch.dict(os.environ, {"MFO_CLAUDE_SCAN": "0"}):
                 self.assertFalse(run_cycle.free_slot(None))
+
+
+class SocialAndNewsTest(unittest.TestCase):
+    def test_reddit_ranked_by_upvotes_per_hour(self):
+        now = 1_000_000.0
+        listing = {"data": {"children": [
+            {"data": {"title": "Old giant", "subreddit": "australia", "ups": 9000, "created_utc": now - 30 * 3600,
+                      "num_comments": 10, "permalink": "/r/a/1"}},
+            {"data": {"title": "Fast riser", "subreddit": "nrl", "ups": 2000, "created_utc": now - 2 * 3600,
+                      "num_comments": 5, "permalink": "/r/b/2"}},
+            {"data": {"title": "Pinned", "subreddit": "Fitness", "ups": 5000, "created_utc": now - 3600,
+                      "stickied": True, "permalink": "/r/c/3"}},
+            {"data": {"title": "Tiny", "subreddit": "Fitness", "ups": 3, "created_utc": now - 3600, "permalink": "/r/d/4"}},
+        ]}}
+        posts = sorted(trending.reddit_posts(listing, "x", now=now), key=lambda p: -p["score"])
+        self.assertEqual([p["term"] for p in posts], ["Fast riser", "Old giant"])
+        self.assertEqual(posts[0]["score"], 1000)
+
+    def test_missing_keys_skip_not_fail(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(trending.SourceSkipped):
+                trending.reddit(PAGES)
+            with self.assertRaises(trending.SourceSkipped):
+                trending.youtube(PAGES, hour=7)
+
+    def test_youtube_views_per_hour(self):
+        now = datetime(2026, 11, 15, 12, tzinfo=timezone.utc)
+        data = {"items": [{"id": "abc", "snippet": {"title": "HYROX world record", "channelTitle": "HYROX",
+                                                     "publishedAt": "2026-11-15T02:00:00Z"},
+                           "statistics": {"viewCount": "50000"}}]}
+        v = trending.youtube_videos(data, "AU chart: Sports", now=now)[0]
+        self.assertEqual(v["score"], 5000)
+        self.assertEqual(v["url"], "https://www.youtube.com/watch?v=abc")
+
+    def test_youtube_topic_searches_only_twice_a_day(self):
+        calls = []
+
+        def fake(path, **params):
+            calls.append(path)
+            return {"items": []}
+
+        with mock.patch.object(trending, "_yt", side_effect=fake):
+            trending.youtube(PAGES, hour=10)
+            self.assertNotIn("search", calls)
+            self.assertEqual(len(calls), len(trending.YOUTUBE_CHARTS))
+            calls.clear()
+            trending.youtube(PAGES, hour=7)
+            self.assertEqual(calls.count("search"), len(trending.YOUTUBE_TOPICS))
+
+    def test_most_covered_counts_distinct_outlets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "t.db"
+            conn = sqlite3.connect(db)
+            conn.execute("""CREATE TABLE raw_signals (platform TEXT, source_name TEXT, author_or_account TEXT,
+                            title TEXT, url TEXT, published_at TEXT, first_seen_at TEXT)""")
+            now = datetime(2026, 11, 15, 12, tzinfo=timezone.utc)
+            at = "2026-11-15T06:00:00Z"
+            rows = [
+                ("google-news", "Beat", "ABC", "Broncos scrap pre-season boot camp after backlash - ABC"),
+                ("google-news", "Beat", "Fox Sports", "Broncos scrap boot camp after player backlash - Fox Sports"),
+                ("rss", "The Guardian", None, "Broncos scrap pre-season boot camp after backlash"),
+                ("rss", "Men's Journal", None, "Broncos scrap pre-season boot camp after backlash again"),
+                ("rss", "Men's Journal", None, "Broncos scrap pre-season boot camp after backlash today"),
+                ("rss", "Men's Journal", None, "Ten best running shoes for winter training"),
+            ]
+            conn.executemany("INSERT INTO raw_signals VALUES (?,?,?,?,?,?,?)",
+                             [(p, s, a, t, f"https://x/{n}", at, at) for n, (p, s, a, t) in enumerate(rows)])
+            conn.commit()
+            conn.close()
+            items = trending.most_covered(PAGES, db_path=db, now=now)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["score"], 4)  # ABC, Fox Sports, The Guardian, Men's Journal (once)
+
+    def test_cross_platform_groups_the_same_subject(self):
+        everything = {
+            "google": [{"source": "google", "term": "abdul el sayed", "url": "g"}],
+            "wikipedia": [{"source": "wikipedia", "term": "Abdul El-Sayed", "detail": "American politician", "url": "w"}],
+            "reddit": [{"source": "reddit", "term": "Senator Abdul El-Sayed benches 315 at 41", "url": "r",
+                        "mfo_page": {"url": PAGES[0]["url"]}, "mfo": True},
+                       {"source": "reddit", "term": "Australia wins the toss", "url": "r2"}],
+            "youtube": [{"source": "youtube", "term": "Australia vs England highlights", "url": "y"}],
+        }
+        cross = trending.cross_platform(everything)
+        self.assertEqual(len(cross), 1)  # "australia" alone is too common to link two items
+        self.assertEqual(cross[0]["sources"], ["google", "reddit", "wikipedia"])
+        self.assertEqual(cross[0]["mfo_page"]["url"], PAGES[0]["url"])
+
+    def test_big_in_australia_is_one_message(self):
+        names = ["Abdul El-Sayed", "Nick Walker", "Physical Asia", "Mahli Beardman", "Bronson Xerri",
+                 "Josh Hokit", "Taane Milne", "Usman Nurmagomedov"]
+        trend = {"cross": [{"term": n, "sources": ["google", "reddit"], "mfo": False, "mfo_page": None} for n in names]}
+        msgs = digest.big_in_australia_message(trend, [])
+        self.assertEqual(len(msgs), 1)
+        self.assertEqual(msgs[0]["title"], "🌏 Big in Australia today (5)")
+        self.assertIn("Abdul El-Sayed: Google Trends AU, Reddit", msgs[0]["message"])
+        sent = [digest.sent_log.item("big", "Abdul El-Sayed")]
+        self.assertEqual(len(digest.big_in_australia_message(trend, sent)[0]["_items"]), 5)  # next one fills in
 
 
 if __name__ == "__main__":

@@ -763,3 +763,19 @@ header {
 .seo-watch { background: #b7791f; color: #fff; }
 .seo-us_only { background: #6b46c1; color: #fff; }
 .seo-skip { background: #718096; color: #fff; }
+
+.trend-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+
+.trend-source {
+  margin-top: 12px;
+}
+
+.trend-source h4 {
+  font-size: 13px;
+  margin: 0 0 4px;
+}

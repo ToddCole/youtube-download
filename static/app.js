@@ -925,24 +925,59 @@ function renderEvergreen(ideas, scanId) {
   });
 }
 
-const TRENDING_SOURCE = { google: "Google Trends AU", wikipedia: "Wikipedia AU", netflix: "Netflix AU Top 10" };
+const TRENDING_SOURCE = {
+  google: "Google Trends AU", wikipedia: "Wikipedia AU", netflix: "Netflix AU Top 10",
+  reddit: "Reddit", youtube: "YouTube", news: "News (most covered)",
+};
+const TRENDING_ORDER = ["google", "wikipedia", "reddit", "youtube", "news", "netflix"];
+let trendTab = "mfo";
+
+function setTrendTab(tab) {
+  trendTab = tab;
+  renderTrending(todayBoard?.trending);
+}
+
+function trendLine(it) {
+  const page = it.mfo_page;
+  const badge = page
+    ? ` · 🔵 MFO has it: ${linkOrNone(page.url, page.url.replace(MFO_ROOT, ""))}`
+    : (it.topics || []).length ? ` · <span class="small-muted">fits ${escapeHtml(it.topics.join(", "))}</span>` : "";
+  return `<li><strong>${linkOrNone(it.url, it.term)}</strong> · ${escapeHtml(it.traffic || "")}${it.detail ? ` · <span class="small-muted">${escapeHtml(it.detail)}</span>` : ""}${badge}</li>`;
+}
 
 function renderTrending(trending) {
   const panel = document.getElementById("trending-panel");
   if (!panel) return;
-  const items = ["google", "wikipedia", "netflix"].flatMap((k) => trending?.[k] || []);
   panel.classList.toggle("hidden", !trending);
+  if (!trending) return;
+  document.getElementById("trend-tab-mfo").classList.toggle("active", trendTab === "mfo");
+  document.getElementById("trend-tab-all").classList.toggle("active", trendTab === "all");
+  const mfoItems = TRENDING_ORDER.flatMap((k) => trending[k] || []);
+  const cross = trending.cross || [];
   document.getElementById("trending-summary").textContent =
-    `🔥 Trending now (${items.length})${trending ? ` · ${shortDate(trending.computed_at)}` : ""}`;
-  document.getElementById("trending-list").innerHTML = items.length
-    ? `<ul class="evidence-list">${items.map((it) => {
-        const page = it.mfo_page;
-        const doThis = page
-          ? `🔵 MFO has it: ${linkOrNone(page.url, page.url.replace(MFO_ROOT, ""))}. Update it while people are searching.`
-          : `Fits: ${escapeHtml((it.topics || []).join(", "))}`;
-        return `<li><strong>${linkOrNone(it.url, it.term)}</strong> · ${escapeHtml(TRENDING_SOURCE[it.source] || it.source)}, ${escapeHtml(it.traffic || "")}${it.detail ? ` · <span class="small-muted">${escapeHtml(it.detail)}</span>` : ""}<br>${doThis}</li>`;
-      }).join("")}</ul>`
-    : `<p class="small-muted">Nothing trending in Australia matches MFO right now.</p>`;
+    `🔥 Trending now (${mfoItems.length} for MFO · ${cross.length} on 2+ platforms) · ${shortDate(trending.computed_at)}`;
+  const help = document.getElementById("trending-help");
+  const list = document.getElementById("trending-list");
+  const skipped = (trending.skipped || []).map((s) => s.split(":")[0]);
+  const skippedNote = skipped.length ? ` Not set up yet: ${skipped.map((s) => TRENDING_SOURCE[s] || s).join(", ")} (needs a free key).` : "";
+  if (trendTab === "mfo") {
+    help.textContent = "Last 24 hours, kept only when it matches an MFO page or topic. Free." + skippedNote;
+    list.innerHTML = mfoItems.length
+      ? `<ul class="evidence-list">${mfoItems.map((it) => trendLine({ ...it, term: it.term, traffic: `${TRENDING_SOURCE[it.source] || it.source}, ${it.traffic || ""}` })).join("")}</ul>`
+      : `<p class="small-muted">Nothing trending in Australia matches MFO right now.</p>`;
+    return;
+  }
+  help.textContent = "Everything big in Australia in the last 24 hours, unfiltered. Subjects on two or more platforms come first." + skippedNote;
+  const all = trending.all || {};
+  const crossHtml = cross.length
+    ? `<div class="trend-source"><h4>🔥 On 2+ platforms</h4><ul class="evidence-list">${cross.map((g) =>
+        `<li><strong>${escapeHtml(g.term)}</strong> · ${g.sources.map((s) => escapeHtml(TRENDING_SOURCE[s] || s)).join(", ")}${g.mfo_page ? ` · 🔵 ${linkOrNone(g.mfo_page.url, g.mfo_page.url.replace(MFO_ROOT, ""))}` : ""}
+          <br><span class="small-muted">${(g.items || []).map((i) => linkOrNone(i.url, `${TRENDING_SOURCE[i.source] || i.source}: ${i.term}`)).join(" · ")}</span></li>`).join("")}</ul></div>`
+    : "";
+  const sourcesHtml = TRENDING_ORDER.filter((k) => (all[k] || []).length).map((k) =>
+    `<div class="trend-source"><h4>${escapeHtml(TRENDING_SOURCE[k])}</h4><ul class="evidence-list">${all[k].map(trendLine).join("")}</ul></div>`
+  ).join("");
+  list.innerHTML = crossHtml + sourcesHtml || `<p class="small-muted">No trending data yet.</p>`;
 }
 
 function renderEmerging(emerging) {

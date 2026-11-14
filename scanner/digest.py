@@ -278,7 +278,33 @@ def rising_messages(emerging: dict | None, sent: list[dict]) -> list[dict]:
 
 TRENDING_MAX = 4
 TRENDING_TOPIC_ONLY_MAX = 2  # "fits a topic" items are weaker than "MFO has a page for it"
-_TRENDING_SOURCE = {"google": "Google Trends AU", "wikipedia": "Wikipedia AU", "netflix": "Netflix AU Top 10"}
+_TRENDING_SOURCE = {"google": "Google Trends AU", "wikipedia": "Wikipedia AU", "netflix": "Netflix AU Top 10",
+                    "reddit": "Reddit", "youtube": "YouTube", "news": "News"}
+BIG_MAX = 5
+
+
+def big_in_australia_message(trending: dict | None, sent: list[dict]) -> list[dict]:
+    """🌏 one message: subjects on two or more platforms at once (Google,
+    Wikipedia, Reddit, YouTube, Netflix, news), whatever the topic."""
+    groups = []
+    for g in (trending or {}).get("cross") or []:
+        it = sent_log.item("big", g.get("term"))
+        if not is_repeat(it, sent):
+            groups.append((g, it))
+        if len(groups) >= BIG_MAX:
+            break
+    if not groups:
+        return []
+    lines = []
+    for g, _ in groups:
+        names = ", ".join(_TRENDING_SOURCE.get(s, s) for s in g["sources"])
+        mark = " 🔵 MFO has a page" if g.get("mfo_page") else (" · fits MFO" if g.get("mfo") else "")
+        lines.append(f"• {_clip(g['term'], 80)}: {names}{mark}")
+    return [{
+        "title": f"🌏 Big in Australia today ({len(groups)})", "message": "\n".join(lines),
+        "priority": 2, "tags": ["earth_asia"], "actions": [],
+        "_items": [it for _, it in groups],
+    }]
 
 
 def trending_messages(trending: dict | None, sent: list[dict]) -> list[dict]:
@@ -342,6 +368,7 @@ def build_messages(scan: dict, scores: dict[int, dict], emerging: dict | None, n
     messages += fit_food_messages(scan, scores, sent)
     messages += rising_messages(emerging, sent)
     messages += [m for m in trend if not (m["_item"]["urls"] and m["_item"]["urls"][0].startswith(sent_log.MFO_PREFIX))]
+    messages += big_in_australia_message(trending, sent)
     for m in messages:
         if not m.get("click"):
             m.pop("click", None)
@@ -430,6 +457,7 @@ def send_digest(force: bool = False, dry_run: bool = False, db_path: Path = TREN
                               evergreen=evergreen.load(scan["_scan_id"], db_path), sent=sent,
                               trending=trending.load_recent(db_path=db_path))
     items = [m.pop("_item") for m in messages if "_item" in m]
+    items += [it for m in messages if "_items" in m for it in m.pop("_items")]
     if not messages:
         if not dry_run:
             _mark_sent(scan.get("_scan_id"))

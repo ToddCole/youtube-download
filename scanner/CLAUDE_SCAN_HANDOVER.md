@@ -8,8 +8,16 @@ $3.50 spent for one possible update and no new stories, while every clear
 win came from free Google data. The desk now runs on free sources only:
 
 - **Every cycle:** `trending.py` checks Google Trends AU (RSS), Wikipedia
-  AU page-view spikes and the Netflix AU Top 10, and keeps an item only when
-  it matches an MFO page or topic. Board and digest pool the last 24h.
+  AU page-view spikes, the Netflix AU Top 10, Reddit (r/popular AU + fitness
+  and footy subs, by upvotes/hour), YouTube (AU most-popular charts; MFO-topic
+  searches at 07:00 and 16:00 only, ~1,700 of 10,000 daily units) and the
+  most-covered news from the collected feeds. Board tabs: *For MFO* (items
+  matching an MFO page/topic) and *Everywhere in Australia* (unfiltered, with
+  subjects on 2+ platforms first). Board and digest pool the last 24h; the
+  digest adds one "🌏 Big in Australia today" message.
+- Reddit needs `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` (free "script"
+  app at reddit.com/prefs/apps); YouTube needs `YOUTUBE_API_KEY` (YouTube Data
+  API v3). Without them those sources are skipped, not failed.
 - **07:05 cycle:** `seo_opportunity.py --free` (rising searches + Google
   refreshes) and `digest.py --free`. Free days use stand-in scan ids
   `9YYYYMMDD` (`evergreen.free_scan()`), so votes still work.
@@ -19,7 +27,7 @@ The trial history below is kept for reference.
 
 ## Where it stands
 
-198 tests pass: from `scanner/`, run `python3 -m pytest -q`.
+207 tests pass: from `scanner/`, run `python3 -m pytest -q`.
 
 Pipeline: learn -> collect -> Claude scan -> SEO -> digest (phone via ntfy
 and email). launchd runs `com.mfo.editorial-cycle` every 3 hours at :05.

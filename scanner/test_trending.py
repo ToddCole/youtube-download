@@ -223,6 +223,23 @@ class SocialAndNewsTest(unittest.TestCase):
         self.assertEqual(v["score"], 5000)
         self.assertEqual(v["url"], "https://www.youtube.com/watch?v=abc")
 
+    def test_youtube_drops_titles_in_other_scripts(self):
+        data = {"items": [
+            {"id": "a", "snippet": {"title": "ATEEZ(에이티즈) - 'UP' 공식 뮤직비디오 무대 영상", "publishedAt": "2026-11-15T02:00:00Z"},
+             "statistics": {"viewCount": "1"}},
+            {"id": "b", "snippet": {"title": "இதெல்லாம் கொஞ்சமாவது #weightloss", "publishedAt": "2026-11-15T02:00:00Z"},
+             "statistics": {"viewCount": "1"}},
+            {"id": "c", "snippet": {"title": "Dana White was NOT safe from Josh Hokit 💀", "publishedAt": "2026-11-15T02:00:00Z"},
+             "statistics": {"viewCount": "1"}}]}
+        self.assertEqual([v["url"][-1] for v in trending.youtube_videos(data, "x")], ["c"])
+
+    def test_cross_platform_sees_mfo_items_below_the_top(self):
+        everything = {"wikipedia": [{"source": "wikipedia", "term": f"Person {n}", "url": f"w{n}"} for n in range(15)],
+                      "youtube": [{"source": "youtube", "term": "Dana White was NOT safe from Josh Hokit", "url": "y"}]}
+        matched = {"wikipedia": [{"source": "wikipedia", "term": "Josh Hokit", "url": "wh"}]}
+        cross = trending.cross_platform(everything, matched)
+        self.assertEqual([g["term"] for g in cross], ["Josh Hokit"])
+
     def test_youtube_topic_searches_only_twice_a_day(self):
         calls = []
 

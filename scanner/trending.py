@@ -402,12 +402,21 @@ def _yt(path: str, **params) -> dict:
     return json.loads(http_get(f"{YOUTUBE_API}/{path}?{urlencode({**params, 'key': key})}"))
 
 
+def mostly_latin(text: str) -> bool:
+    """False for titles mostly in another script (Tamil, Korean, Hindi...):
+    the AU charts and searches pull in plenty that MFO readers can't use."""
+    letters = [c for c in text if c.isalpha()]
+    return not letters or sum(c.isascii() for c in letters) / len(letters) >= 0.8
+
+
 def youtube_videos(data: dict, label: str, now: datetime | None = None) -> list[dict]:
     """videos.list items -> trending items scored by views per hour."""
     now = now or datetime.now(timezone.utc)
     out = []
     for v in data.get("items") or []:
         snip, stats = v.get("snippet") or {}, v.get("statistics") or {}
+        if not mostly_latin(snip.get("title", "")):
+            continue
         views = int(stats.get("viewCount") or 0)
         try:
             published = datetime.fromisoformat((snip.get("publishedAt") or "").replace("Z", "+00:00"))
@@ -526,9 +535,18 @@ def _same_subject(a: dict, b: dict) -> bool:
     return short <= other
 
 
-def cross_platform(everything: dict[str, list[dict]]) -> list[dict]:
-    """Subjects showing up on 2+ platforms, most platforms first."""
-    pool = [i for source in SOURCES for i in (everything.get(source) or [])[:ALL_MAX]]
+def cross_platform(everything: dict[str, list[dict]], matched: dict[str, list[dict]] | None = None) -> list[dict]:
+    """Subjects showing up on 2+ platforms, most platforms first. `matched`
+    (the MFO lists) is pooled in too: an MFO-relevant name can sit below a
+    source's top 15 and still be on three platforms."""
+    pool, seen = [], set()
+    for lists in (everything, matched or {}):
+        for source in SOURCES:
+            for i in (lists.get(source) or [])[:ALL_MAX]:
+                key = (i["source"], i.get("url") or i["term"])
+                if key not in seen:
+                    seen.add(key)
+                    pool.append(i)
     groups: list[list[dict]] = []
     for item in pool:
         for group in groups:
@@ -586,7 +604,7 @@ def compute(dry_run: bool = False, db_path: Path = TREND_DB) -> dict:
             items = []
         result["all"][name] = items[:ALL_MAX]
         result[name] = _for_mfo(items, name)
-    result["cross"] = cross_platform(result["all"])
+    result["cross"] = cross_platform(result["all"], {n: result[n] for n in SOURCES})
     if not dry_run:
         conn = sqlite3.connect(db_path)
         try:
@@ -648,7 +666,7 @@ def load_recent(hours: int = 24, db_path: Path = TREND_DB) -> dict | None:
         merged[name] = pooled[:MAX_ITEMS[name]]
         # Latest run first for "Everywhere": what's big *now*, topped up with earlier sightings.
         merged["all"][name] = _pool([(run.get("all") or {}).get(name) or [] for run in runs], ALL_MAX)
-    merged["cross"] = cross_platform(merged["all"])
+    merged["cross"] = cross_platform(merged["all"], {n: merged[n] for n in SOURCES})
     return merged
 
 

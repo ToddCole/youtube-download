@@ -76,7 +76,8 @@ _FOREIGN_SLUG = re.compile(r"-(ja|nl|pt|es|fr|ko|zh|br)/?$")
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 _FOREIGN_WORDS = {"en", "het", "van", "aan", "een", "dos", "das", "da", "para", "und", "der", "die", "das",
                   "el", "los", "las", "les", "et", "des", "und", "mit", "voor", "o", "na", "é", "y",
-                  "de", "du", "sortie", "casting"}
+                  "de", "du", "sortie", "casting",
+                  "og", "på", "til", "av", "i", "vm", "norge", "sverige", "danmark"}  # Scandinavian
 
 
 def is_english(url: str | None, title: str | None) -> bool:

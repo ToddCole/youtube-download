@@ -71,8 +71,9 @@ _TOPIC_RES = {topic: re.compile(r"\b(?:" + "|".join(re.escape(t) for t in terms)
               for topic, terms in TOPIC_TERMS.items()}
 # Any athlete or Olympian; other sportspeople only when Australian (a
 # trending English football manager isn't an MFO story, Ash Barty might be).
+# Cricketers left out: a Test series floods the list with no fitness angle.
 _TOPIC_RES["Athletes"] = re.compile(
-    r"\b(?:athlete|olympian|paralympian|australian [\w ]{0,30}?(?:footballer|cricketer|swimmer|tennis player|"
+    r"\b(?:athlete|olympian|paralympian|australian [\w ]{0,30}?(?:footballer|swimmer|tennis player|"
     r"sprinter|surfer|cyclist|basketball player|golfer|racing driver|jockey))", re.I)
 
 # Wikipedia articles that are never news (and sports fixtures/seasons, which
@@ -137,8 +138,14 @@ def mfo_page_for(term: str, pages: list[dict]) -> dict | None:
     return {"url": best["url"], "title": best.get("title")} if best else None
 
 
+_FIXTURE = re.compile(r"\b(?:vs?|versus)\b\.?", re.I)
+
+
 def classify(term: str, context: list[str], pages: list[dict]) -> dict | None:
-    """{"mfo_page", "topics"} when the item lines up with MFO, else None."""
+    """{"mfo_page", "topics"} when the item lines up with MFO, else None.
+    Match fixtures ("england vs japan") are results, not stories: skipped."""
+    if _FIXTURE.search(term):
+        return None
     page = mfo_page_for(term, pages)
     topics = topics_for(term, *context)
     if not page and not topics:

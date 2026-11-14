@@ -58,7 +58,12 @@ class MatchingTest(unittest.TestCase):
 
     def test_only_australian_sportspeople_count_as_athletes(self):
         self.assertEqual(trending.topics_for("Michael Carrick", "English footballer and manager"), [])
-        self.assertIn("Athletes", trending.topics_for("Pat Cummins", "Australian cricketer (born 1993)"))
+        self.assertIn("Athletes", trending.topics_for("Someone", "Australian rugby league footballer"))
+        self.assertEqual(trending.topics_for("Pat Cummins", "Australian cricketer (born 1993)"), [])
+
+    def test_match_fixtures_are_skipped(self):
+        self.assertIsNone(trending.classify("england vs japan", ["Nations Championship rugby union"], PAGES))
+        self.assertIsNone(trending.classify("broncos v storm", ["NRL"], PAGES))
         self.assertIn("Athletes", trending.topics_for("Someone", "Kenyan Olympian"))
 
 

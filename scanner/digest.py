@@ -337,9 +337,64 @@ def trending_messages(trending: dict | None, sent: list[dict]) -> list[dict]:
     return out
 
 
+TOP_DEMAND = 5
+
+
+def _pos(p) -> str:
+    return f"#{p:.1f}" if isinstance(p, (int, float)) else "#?"
+
+
+def top_demand_message(demand: dict | None, sent: list[dict]) -> list[dict]:
+    """🎯 first message: the items with the most search demand, with numbers
+    and the action. A news event on a search MFO already ranks for, that the
+    page's topic doesn't answer, is a NEW PAGE (Physical: Asia S2, 20 Nov)."""
+    rows = []
+    for i in (demand or {}).get("items") or []:
+        if not (i.get("au") or i.get("us")) or i.get("action", "").startswith("Small"):
+            continue
+        it = sent_log.item("demand", i.get("term"), i.get("our_page") or i.get("url"))
+        if is_repeat(it, sent):
+            continue
+        rows.append((i, it))
+        if len(rows) >= TOP_DEMAND:
+            break
+    if not rows:
+        return []
+    lines = []
+    for n, (i, _) in enumerate(rows, 1):
+        kd = f", KD {i['kd']}" if i.get("kd") is not None else ""
+        ours = ""
+        if i.get("our_queries"):
+            q = i["our_queries"][0]
+            ours = f" We're {_pos(q.get('position'))} for '{q.get('query')}'."
+        lines.append(f"{n}. {_clip(i.get('term'), 90)}\n   '{i.get('keyword')}': AU {_k(i['au'])}/mo, US {_k(i['us'])}/mo"
+                     f"{kd}, ~{_k(i['potential'])} clicks/mo possible.{ours}\n   → {i['action']}")
+    urgent = any(i["action"].startswith("NEW PAGE") for i, _ in rows)
+    return [{"title": f"🎯 Top by search demand{' (new page needed)' if urgent else ''}",
+             "message": "\n".join(lines), "priority": 4 if urgent else 3, "tags": ["dart"], "actions": [],
+             "click": rows[0][0].get("our_page") or rows[0][0].get("url"), "_items": [it for _, it in rows]}]
+
+
+def drop_messages(demand: dict | None, sent: list[dict]) -> list[dict]:
+    """⚠️ searches where our position fell 4+ places in the last 3 days."""
+    out = []
+    for d in (demand or {}).get("drops") or []:
+        it = sent_log.item("drop", d.get("query"), d.get("page"))
+        if is_repeat(it, sent):
+            continue
+        page = (d.get("page") or "").replace(sent_log.MFO_PREFIX, "")
+        out.append({"title": f"⚠️ Dropping in Google: {page}",
+                    "message": f"'{d['query']}' {_pos(d['position_before'])} → {_pos(d['position_now'])}, "
+                               f"{d['impr_per_day_before']} → {d['impr_per_day_now']} impressions a day.\n"
+                               "Check who outranks us now. If it's news pages, the search changed intent: "
+                               "write a dedicated page and link it from this one.",
+                    "priority": 4, "tags": ["warning"], "click": d.get("page"), "actions": [], "_item": it})
+    return out[:3]
+
+
 def build_messages(scan: dict, scores: dict[int, dict], emerging: dict | None, now: datetime | None = None,
                    evergreen: list[dict] | None = None, sent: list[dict] | None = None,
-                   trending: dict | None = None) -> list[dict]:
+                   trending: dict | None = None, demand: dict | None = None) -> list[dict]:
     """Every notification for this scan. sent: sent_log.recent() -- items
     already sent in the last week are left out. A free scan (no paid Claude
     scan today) has no news picks and sends no "nothing new" note."""
@@ -360,7 +415,9 @@ def build_messages(scan: dict, scores: dict[int, dict], emerging: dict | None, n
             "message": _clip(scan.get("corpus_summary") or "No pick cleared the bar this scan.", 400),
             "priority": 2, "tags": ["zzz"], "actions": [],
         }]
-    # Order: news picks, trending searches MFO already has a page for, Google
+    # Demand first: the biggest search opportunities and any drops lead the digest.
+    messages = top_demand_message(demand, sent) + drop_messages(demand, sent) + messages
+    # Then: news picks, trending searches MFO already has a page for, Google
     # refreshes, fit food, rising searches, then trending topics without a page.
     trend = trending_messages(trending, sent)
     messages += [m for m in trend if m["_item"]["urls"] and m["_item"]["urls"][0].startswith(sent_log.MFO_PREFIX)]
@@ -435,6 +492,15 @@ def _mark_sent(scan_id) -> None:
     STATE_FILE.write_text(json.dumps({"last_scan_id": scan_id, "sent_at": datetime.now().isoformat()}), encoding="utf-8")
 
 
+def _load_demand(db_path):
+    try:
+        import demand
+
+        return demand.load(db_path)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def send_digest(force: bool = False, dry_run: bool = False, db_path: Path = TREND_DB, free: bool = False) -> str:
     import evergreen
     import trending
@@ -455,7 +521,7 @@ def send_digest(force: bool = False, dry_run: bool = False, db_path: Path = TREN
         conn.close()
     messages = build_messages(scan, load_scores(scan["_scan_id"], db_path), load_emerging(db_path),
                               evergreen=evergreen.load(scan["_scan_id"], db_path), sent=sent,
-                              trending=trending.load_recent(db_path=db_path))
+                              trending=trending.load_recent(db_path=db_path), demand=_load_demand(db_path))
     items = [m.pop("_item") for m in messages if "_item" in m]
     items += [it for m in messages if "_items" in m for it in m.pop("_items")]
     if not messages:

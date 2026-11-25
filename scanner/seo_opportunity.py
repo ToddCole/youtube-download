@@ -539,6 +539,19 @@ def main() -> int:
         if not args.no_emerging:
             rows = emerging_demand(client)
             print(f"Emerging demand: {len(rows)} new quer(ies)")
+        if args.free:
+            # The free scan used to carry no search volume at all (paid scoring only): see demand.py.
+            try:
+                import demand
+
+                ledger = CreditLedger()
+                result = demand.compute(client, ledger)
+                print(f"Demand: {len(result['items'])} item(s), {result['keywords']} keyword(s), "
+                      f"{len(result['drops'])} drop(s); credits used today {ledger.used_today()}/{ledger.daily_cap}")
+                for error in result.get("errors") or []:
+                    print(f"WARNING: {error}", file=sys.stderr)
+            except Exception as exc:  # noqa: BLE001  (never sink the rest of the free run)
+                print(f"WARNING: demand layer failed: {exc.__class__.__name__}: {exc}", file=sys.stderr)
         try:
             import evergreen
             from editorial_today import latest_trend_scan

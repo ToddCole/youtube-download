@@ -25,6 +25,21 @@ win came from free Google data. The desk now runs on free sources only:
 
 The trial history below is kept for reference.
 
+## Changed 26 Nov: demand layer (`demand.py`)
+
+The free scan carried no search volume (scoring ran only on paid picks), so
+on 20 Nov "Physical: Asia season 2" (12,100/mo AU for "physical asia") was
+treated as a small update and the winner page fell from #2 to #11-15.
+`seo_opportunity.py --free` now also runs `demand.compute()`:
+- AU + US volume and KD (OpenSEO, 7-day cache, max 40 keywords/day, daily
+  credit cap) for MFO-fit trending items, news on entities MFO ranks for
+  (GSC), and rising searches; ranked by potential clicks.
+- News on a ranking entity whose event ("season 2", "release date") isn't in
+  the page's slug -> "NEW PAGE within 24h".
+- GSC drops: position down 4+ places, last 3 days vs prior 7.
+The digest now opens with "🎯 Top by search demand" and "⚠️ Dropping in
+Google". Tests: `test_demand.py` replays 20 Nov.
+
 ## Where it stands
 
 207 tests pass: from `scanner/`, run `python3 -m pytest -q`.

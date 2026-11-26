@@ -178,7 +178,10 @@ def run_cycle(with_claude: bool | None, alert: bool) -> int:
             # Learn first: pull 👍/👎 taps every cycle (ntfy keeps them ~12h);
             # before each Claude scan, re-read MFO's posts and its open stories,
             # so the collect below already searches for their follow-ups.
-            learn_args = [py, "learning.py", "--poll"] + (["--refresh-index"] if claude_slot else [])
+            # The index refresh used to run only before paid scans, so it went stale
+            # from 14 Nov; refresh it at the daily slot either way (27 Nov).
+            daily_slot = claude_slot or free_slot(with_claude)
+            learn_args = [py, "learning.py", "--poll"] + (["--refresh-index"] if daily_slot else [])
             steps.append(run_step("learn", learn_args, 600))
             steps.append(run_step("trend_collect", [py, "-m", "trend_radar", "collect"], 900))
             # Free: Google Trends / Wikipedia / Netflix matched to MFO, every cycle

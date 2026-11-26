@@ -60,7 +60,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(top["rivals"], ["/physical-100-italy-challenges/"])
 
     def test_fills_up_to_four_alternating_refresh_and_angle(self):
-        ideas = evergreen.select(scan(n_picks=1), GSC, PAGES, set())
+        ideas = evergreen.select(scan(n_picks=1), GSC, PAGES, set(), now=NOW)
         self.assertEqual([i["kind"] for i in ideas], ["refresh", "refresh", "angle"])
         self.assertEqual([i["rank"] for i in ideas], [101, 102, 103])
 
@@ -102,7 +102,7 @@ class CooldownTests(unittest.TestCase):
 
 class DigestTests(unittest.TestCase):
     def test_refresh_and_angle_messages(self):
-        ideas = evergreen.select(scan(n_picks=1), GSC, PAGES, set())
+        ideas = evergreen.select(scan(n_picks=1), GSC, PAGES, set(), now=NOW)
         with mock.patch.dict(os.environ, {"NTFY_TOPIC": "mfo-test"}):
             msgs = digest.build_messages(scan(n_picks=1, why_moving_now="x"), {}, None,
                                          now=datetime(2026, 11, 12, 7, 5), evergreen=ideas)

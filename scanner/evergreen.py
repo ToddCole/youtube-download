@@ -210,11 +210,12 @@ def load(scan_id, db_path: Path = TREND_DB) -> list[dict]:
     return [{**json.loads(idea), "rank": rank} for rank, idea in rows]
 
 
-def select(scan: dict, gsc: list[dict], pages: list[dict], exclude: set[str]) -> list[dict]:
+def select(scan: dict, gsc: list[dict], pages: list[dict], exclude: set[str],
+           now: datetime | None = None) -> list[dict]:
     """MIN_REFRESHES Google-backed refreshes every scan, then refreshes and
     new angles alternating to fill what the news picks leave of TARGET_SLOTS."""
     slots = max(0, TARGET_SLOTS - len(scan.get("candidates") or []))
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
     taken = exclude | {_norm_url(c.get("update_url")) for c in scan.get("candidates") or [] if c.get("update_url")}
     refreshes = find_refreshes(gsc, pages, taken, now)
     ideas = refreshes[:MIN_REFRESHES]

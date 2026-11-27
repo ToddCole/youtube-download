@@ -23,7 +23,8 @@ from pathlib import Path
 SCANNER_DIR = Path(__file__).resolve().parent.parent
 TREND_DB = SCANNER_DIR / "trend_radar.db"
 SOURCES = ("google", "wikipedia", "netflix", "reddit", "youtube", "news")
-MAX_STORIES = 120
+MAX_STORIES = 600
+FEED_HOURS = 36
 
 _STOP = {"the", "a", "an", "of", "for", "to", "in", "on", "and", "is", "how", "what", "why", "does", "do", "with",
          "after", "best", "who", "will", "be", "says", "new", "at", "by", "as", "his", "her", "from", "into", "over",
@@ -96,12 +97,40 @@ def rising_items(run_at: datetime, db_path: Path = TREND_DB) -> list[dict]:
              "mfo_page": {"url": r["page"]} if r.get("page") else None, "gsc": r} for r in json.loads(row[0])]
 
 
+def feed_items(run_at: datetime, hours: int = FEED_HOURS, db_path: Path = TREND_DB) -> list[dict]:
+    """Every headline the collector stored in the last `hours`: MFO's beats
+    (Google News searches), fitness and health RSS, research feeds, creator
+    YouTube. Health and science stories mostly arrive only here."""
+    since = (run_at - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    until = run_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn = sqlite3.connect(db_path)
+    try:
+        rows = conn.execute("SELECT title, source_name, url, published_at, first_seen_at, lane FROM raw_signals "
+                            "WHERE first_seen_at > ? AND first_seen_at <= ? ORDER BY first_seen_at DESC",
+                            (since, until)).fetchall()
+    except sqlite3.OperationalError:
+        rows = []
+    finally:
+        conn.close()
+    out, seen = [], set()
+    for title, src, url, published, first_seen, lane in rows:
+        t = re.sub(r"\s+-\s+[^-]{2,40}$", "", title or "").strip()
+        key = norm(t)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        beat = re.match(r"Beat \(([^)]+)\)", src or "")
+        out.append({"source": "feed", "term": t, "url": url, "outlet": (beat.group(1) + " beat") if beat else src,
+                    "published": published or first_seen, "lane": lane})
+    return out
+
+
 def gather(run_at: datetime, *, pages: list[dict], people_cache: dict, competitor_items: list[dict] | None = None,
            people_spikes: list[dict] | None = None, db_path: Path = TREND_DB) -> list[dict]:
     from desk import calendar
 
     local_day = (run_at + timedelta(hours=10)).date()  # AEST morning
-    items = trending_items(run_at, db_path=db_path) + rising_items(run_at, db_path)
+    items = trending_items(run_at, db_path=db_path) + rising_items(run_at, db_path) + feed_items(run_at, db_path=db_path)
     items += calendar.hooks(pages, people_cache, local_day)
     items += people_spikes or []
     items += competitor_items or []
@@ -238,6 +267,8 @@ def _signal(story: dict) -> float:
         score += 15
     if "gsc_rising" in srcs:
         score += 10
+    if srcs == ["feed"] and len(story["items"]) == 1:
+        score -= 5  # one headline in one feed: the weakest signal there is
     return round(score, 1)
 
 

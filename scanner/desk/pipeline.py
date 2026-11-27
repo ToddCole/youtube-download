@@ -35,6 +35,8 @@ class Inputs:
 
 
 NEWS_LOOKUPS = 12
+TURF = {"wikipedia", "people_watch", "calendar", "gsc_rising", "netflix"}
+TURF_MAX = 12
 
 
 def run(inp: Inputs, desk) -> dict:
@@ -54,11 +56,24 @@ def run(inp: Inputs, desk) -> dict:
     for k in pre.keep:
         s = by_id.get(k.id)
         if s and s["entity"] not in inp.exclude:
-            s.update(queries=k.queries, why=k.why, judge_kind=k.kind)
+            s.update(queries=k.queries, why=k.why, judge_kind=k.kind, strength=k.strength)
             kept.append(s)
-    kept.sort(key=lambda s: -s["signal"])
-    kept = kept[:MAX_KEEP]
+    # Haiku's strength and the signal together: a strong single headline must not
+    # push out a person spiking on Wikipedia or a story on MFO's own turf.
+    # MFO's own turf goes to the judge even if Haiku dropped it: a person
+    # spiking on Wikipedia, a calendar hook, a GSC rising search, the Netflix chart.
+    kept_ids = {s["id"] for s in kept}
+    turf = [s for s in stories if s["id"] not in kept_ids and s["entity"] not in inp.exclude
+            and TURF & set(s["sources"]) and (s["kind"] in ("person", "mfo_subject") or "calendar" in s["sources"])]
+    for s in sorted(turf, key=lambda s: -s["signal"])[:TURF_MAX]:
+        name = s["entity"]
+        s.update(queries=[name, f"{name} age", f"{name} workout"] if s["kind"] == "person" else [name],
+                 why="on MFO's turf (auto-kept)", judge_kind=s["kind"], strength=3)
+        kept.append(s)
+    kept.sort(key=lambda s: -(12 * (s.get("strength") or 0) + min(s["signal"], 60)))
+    kept = kept[:MAX_KEEP + TURF_MAX]
     log["kept"] = len(kept)
+    log["kept_entities"] = [f"{s['entity']} ({s.get('strength')})" for s in kept]
 
     # A spike or a date with no news item: find out what happened (free, date-bounded).
     from desk.competitors import news_for

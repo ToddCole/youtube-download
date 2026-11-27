@@ -132,7 +132,7 @@ class FakeDesk:
         return 0.0
 
     def prefilter(self, lines):
-        return judge.Prefilter(keep=[judge.Keep(id=l["id"], kind="person", queries=[l["entity"] + " workout"], why="body story")
+        return judge.Prefilter(keep=[judge.Keep(id=l["id"], kind="person", queries=[l["entity"] + " workout"], why="body story", strength=4)
                                      for l in lines if l["kind"] == "person"])
 
     def judge(self, cands, history, today, recent_sent=None, lessons=""):

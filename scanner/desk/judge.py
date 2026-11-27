@@ -29,7 +29,8 @@ HOUSE_RULES = DESK_DIR / "house_rules.md"
 PREFILTER_MODEL = "claude-haiku-5-5"
 JUDGE_MODEL = "claude-sonnet-5-5"
 DEFAULT_CAP_USD = 1.0
-MAX_KEEP = 25
+MAX_KEEP = 30
+PREFILTER_BATCH = 150
 MAX_PICKS = 5
 
 
@@ -44,6 +45,7 @@ class Keep(BaseModel):
     kind: str = Field(description="person, tv_show, event, record, health_news, evergreen or other")
     queries: list[str] = Field(description="2-4 searches an Australian reader would type, lower case, most likely first")
     why: str = Field(description="under 15 words")
+    strength: int = Field(description="1-5: how likely this becomes a page today (5 = clear body story or event with news now)")
 
 
 class Prefilter(BaseModel):
@@ -93,7 +95,8 @@ class Verdict(BaseModel):
 PREFILTER_SYSTEM = """You sort a morning feed for an Australian men's fitness news site.
 Keep a story only if it could become a page on that site: a person with a body, training or physical-performance angle and something new happening; a fitness or competition TV show; a sporting event or race (especially in Australia); a record or a physical feat; health or nutrition news that men who train would care about; a dated hook for someone or something the site already covers.
 Drop: transfers, trades, contracts, drafts, fixtures and results with no body angle; gossip; crime; politics; business; meme clips, pranks and comedy shorts; gaming and music; general entertainment with no training angle.
-When unsure, keep it: a later step checks demand and coverage. Keep at most 25.
+Strong pegs: a win, a knockout, a record, a death, a retirement, a casting or a release, a viral physical feat, a new season. An Australian angle and a story seen on several sources raise strength; a single wire headline lowers it.
+When unsure, keep it: a later step checks demand and coverage. Keep at most 25 per batch; most of a batch should be dropped.
 For each kept story give the searches a reader would type (name + age, workout, diet, height, record, next fight, release date, season N, cast, results, ...)."""
 
 JUDGE_SYSTEM_HEAD = """You are the editor of Men's Fitness Online (Australia), picking what to publish today.
@@ -151,10 +154,17 @@ class Desk:
     def prefilter(self, lines: list[dict]) -> Prefilter:
         from trend_radar.claude_client import ClaudeOutputError, call_structured
 
-        try:
-            return self._prefilter(lines, call_structured)
-        except ClaudeOutputError:
-            return self._prefilter(lines, call_structured)  # one retry: a bad sort shouldn't lose the day
+        keep: list[Keep] = []
+        for i in range(0, len(lines), PREFILTER_BATCH):
+            batch = lines[i:i + PREFILTER_BATCH]
+            try:
+                keep += self._prefilter(batch, call_structured).keep
+            except ClaudeOutputError:
+                try:
+                    keep += self._prefilter(batch, call_structured).keep  # one retry
+                except ClaudeOutputError:
+                    continue  # a bad batch shouldn't lose the day
+        return Prefilter(keep=keep)
 
     def _prefilter(self, lines: list[dict], call_structured) -> Prefilter:
         return call_structured(self._client(), model=PREFILTER_MODEL, system=PREFILTER_SYSTEM,

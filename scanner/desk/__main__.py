@@ -50,7 +50,7 @@ def main() -> int:
                           gsc_rows=enrich.gsc_rows_for(client, today - timedelta(days=3)),
                           competitor_items=competitors.fetch(today, cutoff=run_at),
                           people_spikes=people.watch(pc, today - timedelta(days=1)),
-                          openseo_client=client, openseo_ledger=CreditLedger(), recent_sent=recent,
+                          openseo_client=client, openseo_ledger=CreditLedger(), recent_sent=recent, serp=True,
                           lessons=learn.lessons(rows))
     result = pipeline.run(inp, desk)
     result["log"]["errors"] += errors

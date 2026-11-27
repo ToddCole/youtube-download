@@ -25,6 +25,7 @@ class Inputs:
     exclude: set = field(default_factory=set)   # entities never to pick again (hard)
     recent_sent: list[dict] = field(default_factory=list)
     db_path: object = None       # trend_radar.db override (tests)
+    serp: bool = False           # live only: read page one for the top candidates
     lessons: str = ""            # learn.lessons(): how past Desk picks turned out
     news_lookup: object = None   # override for tests: (name, day, run_at) -> [items]  # Desk picks of the last 3 days: {day, entity, headline, action}
 
@@ -81,6 +82,19 @@ def run(inp: Inputs, desk) -> dict:
     log["keywords"] = len(keywords)
     cands = [enrich.enrich(s, pages=inp.pages, metrics=dem["metrics"], gsc_rows=inp.gsc_rows, today=inp.today)
              for s in kept]
+
+    if inp.serp and inp.openseo_client is not None:
+        from desk import serp
+
+        open_ = [c for c in cands if c["best_potential_clicks"] and any(q["mfo"] in ("none", "gap", "mentioned") for q in c["searches"])]
+        open_.sort(key=lambda c: -c["best_potential_clicks"])
+        top = {c["id"]: max((q for q in c["searches"] if q["potential_clicks"]), key=lambda q: q["potential_clicks"])["query"]
+               for c in open_[:serp.MAX_PER_DAY]}
+        found = serp.check(list(top.values()), inp.openseo_client, inp.openseo_ledger, inp.today)
+        for c in cands:
+            if c["id"] in top and top[c["id"]] in found:
+                c["serp"] = {"query": top[c["id"]], **{k: found[top[c["id"]]][k] for k in ("line", "weak")}}
+        log["serp_checked"] = len(found)
 
     verdict = desk.judge(cands, inp.history, inp.today.strftime("%A %-d %B %Y"), inp.recent_sent, inp.lessons) if cands else None
     cand_by_id = {c["id"]: c for c in cands}

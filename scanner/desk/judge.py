@@ -41,7 +41,7 @@ def daily_cap() -> float:
 
 class Keep(BaseModel):
     id: str
-    kind: Literal["person", "tv_show", "event", "record", "health_news", "evergreen", "other"]
+    kind: str = Field(description="person, tv_show, event, record, health_news, evergreen or other")
     queries: list[str] = Field(description="2-4 searches an Australian reader would type, lower case, most likely first")
     why: str = Field(description="under 15 words")
 
@@ -102,6 +102,7 @@ Pick at most five. Fewer is fine. If nothing clears the bar, set nothing_today: 
 Use only facts in the data. Never invent numbers, dates or URLs. If a key fact is unknown, say so in facts_to_confirm and lower your confidence.
 Coverage statuses: primary = an MFO page is built for that search; answered = the page text already answers it; mentioned = only mentioned in passing; gap = the page is about the subject but doesn't answer this; none = no MFO page.
 A search already answered (primary or answered) is not a pick unless something new happened that the page doesn't say yet.
+Some candidates carry "serp": a summary of Google's page one in Australia for their best search. weak = few Australian results and many social, forum or old pages, so MFO can win it.
 Don't repeat a story already sent in the last 3 days unless something new happened since; say what is new.
 Write in plain English: short sentences, no jargon.
 
@@ -148,8 +149,14 @@ class Desk:
         return round(sum(u.cost_usd for u in self.usage.values()), 4)
 
     def prefilter(self, lines: list[dict]) -> Prefilter:
-        from trend_radar.claude_client import call_structured
+        from trend_radar.claude_client import ClaudeOutputError, call_structured
 
+        try:
+            return self._prefilter(lines, call_structured)
+        except ClaudeOutputError:
+            return self._prefilter(lines, call_structured)  # one retry: a bad sort shouldn't lose the day
+
+    def _prefilter(self, lines: list[dict], call_structured) -> Prefilter:
         return call_structured(self._client(), model=PREFILTER_MODEL, system=PREFILTER_SYSTEM,
                                user_content=json.dumps({"stories": lines}, ensure_ascii=False),
                                output_format=Prefilter, max_tokens=6000, usage=self.usage[PREFILTER_MODEL],

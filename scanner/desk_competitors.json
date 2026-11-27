@@ -1,0 +1,91 @@
+{
+  "_notes": "Outlets ranking against MFO (OpenSEO SERP competitors, 27 Nov 2026). 'terms' narrows each to body/fitness stories.",
+  "body_terms": [
+    "workout",
+    "trains",
+    "training",
+    "diet",
+    "muscle",
+    "body",
+    "weight",
+    "fitness",
+    "strongest",
+    "record",
+    "marathon",
+    "ultra",
+    "UFC",
+    "boxing",
+    "fight",
+    "knockout",
+    "bodybuilder",
+    "strongman",
+    "HYROX",
+    "Olympic",
+    "transformation",
+    "dies",
+    "injury",
+    "retire"
+  ],
+  "outlets": [
+    {
+      "name": "Men's Health",
+      "site": "menshealth.com",
+      "terms": "all"
+    },
+    {
+      "name": "Muscle & Fitness",
+      "site": "muscleandfitness.com",
+      "terms": "all"
+    },
+    {
+      "name": "Generation Iron",
+      "site": "generationiron.com",
+      "terms": "all"
+    },
+    {
+      "name": "ESPN Australia",
+      "site": "espn.com.au",
+      "terms": "body"
+    },
+    {
+      "name": "Fox Sports AU",
+      "site": "foxsports.com.au",
+      "terms": "body"
+    },
+    {
+      "name": "news.com.au sport",
+      "site": "news.com.au",
+      "terms": "body"
+    },
+    {
+      "name": "Sherdog",
+      "site": "sherdog.com",
+      "terms": "all"
+    },
+    {
+      "name": "MMA Fighting",
+      "site": "mmafighting.com",
+      "terms": "all"
+    },
+    {
+      "name": "Guardian Australia sport",
+      "site": "theguardian.com/sport",
+      "terms": "body"
+    },
+    {
+      "name": "ABC sport",
+      "site": "abc.net.au/news/sport",
+      "terms": "body"
+    },
+    {
+      "name": "Running Calendar AU",
+      "site": "runningcalendar.com.au",
+      "terms": "all"
+    },
+    {
+      "name": "Runner's Tribe",
+      "site": "runnerstribe.com",
+      "terms": "all"
+    }
+  ]
+}

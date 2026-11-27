@@ -235,13 +235,54 @@ def spike(views: dict[str, int], day: date) -> dict | None:
     return {"views": today, "baseline": med, "ratio": round(ratio, 1) if med else None}
 
 
-def watch(cache: dict, day: date, fetch=daily_views) -> list[dict]:
+VIEWS_CACHE = SCANNER_DIR / "desk_state" / "pageviews.json"
+
+
+def cached_views(titles: list[str], start: date, end: date, path: Path = VIEWS_CACHE, fetch=daily_views) -> dict:
+    """{title: {yyyymmdd: views}} covering start..end, fetching only what's
+    missing (4 at a time). Days before yesterday never change, so the cache
+    lets the backtest replay a month without hammering Wikimedia."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    try:
+        cache = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    need_end = end.strftime("%Y%m%d")
+    need_start = start.strftime("%Y%m%d")
+    stale = date.today() - timedelta(days=1)
+
+    def missing(t):
+        v = cache.get(t) or {}
+        have = v.get("_range") or ["99999999", "00000000"]
+        return have[0] > need_start or (have[1] < need_end and have[1] < stale.strftime("%Y%m%d"))
+
+    todo = [t for t in titles if missing(t)]
+
+    def one(t):
+        lo = min(start, date.today() - timedelta(days=60))
+        return t, fetch(t, lo, min(max(end, stale), date.today()))
+
+    if todo:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for t, views in pool.map(one, todo):
+                rng = [min(views) if views else need_start, max(views) if views else need_end]
+                cache[t] = {**views, "_range": rng}
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(cache) + "\n", encoding="utf-8")
+    return {t: {k: v for k, v in (cache.get(t) or {}).items() if k != "_range"} for t in titles}
+
+
+def watch(cache: dict, day: date, fetch=None) -> list[dict]:
     """People MFO has a page on whose Wikipedia views spiked on `day`
     (yesterday, in the live run: Wikimedia publishes a day late)."""
     out = []
     start = day - timedelta(days=BASELINE_DAYS)
-    for title, person in (cache.get("people") or {}).items():
-        s = spike(fetch(title, start, day), day)
+    people = cache.get("people") or {}
+    views = ({t: fetch(t, start, day) for t in people} if fetch
+             else cached_views(list(people), start, day))
+    for title, person in people.items():
+        s = spike(views.get(title) or {}, day)
         if s:
             out.append({"source": "people_watch", "term": person["name"], "person": person, "day": day.isoformat(),
                         "traffic": f"{s['views']:,} Wikipedia views" + (f", {s['ratio']:.0f}x usual" if s["ratio"] else ", new"),

@@ -1,0 +1,734 @@
+{
+ "_notes": "Backtest labels, 14-27 Nov 2026, from the MFO run log (story decisions only; audit batches, backlink projects, PR and the editor's own pieces left out). window = mornings (AEST) on which flagging it counted; decided = day the editor acted.",
+ "positives": [
+  {
+   "entity": "Josh Hokit",
+   "aliases": [
+    "hokit"
+   ],
+   "decided": "2026-11-15",
+   "from": "2026-11-14",
+   "to": "2026-11-15",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Merab Dvalishvili / Usman Nurmagomedov brawl",
+   "aliases": [
+    "merab",
+    "usman nurmagomedov"
+   ],
+   "decided": "2026-11-15",
+   "from": "2026-11-14",
+   "to": "2026-11-16",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Kayla Harrison",
+   "aliases": [
+    "kayla harrison"
+   ],
+   "decided": "2026-11-16",
+   "from": "2026-11-15",
+   "to": "2026-11-17",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Phil Gore",
+   "aliases": [
+    "phil gore"
+   ],
+   "decided": "2026-11-16",
+   "from": "2026-11-15",
+   "to": "2026-11-17",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Coast to Kosci",
+   "aliases": [
+    "coast to kosci",
+    "kosci 2026"
+   ],
+   "decided": "2026-11-16",
+   "from": "2026-11-16",
+   "to": "2026-11-21",
+   "action": "LIVE COVERAGE"
+  },
+  {
+   "entity": "Ultra-Trail Kosciuszko",
+   "aliases": [
+    "ultra-trail kosciuszko",
+    "ultra trail kosciuszko",
+    "utk",
+    "kosciuszko"
+   ],
+   "decided": "2026-11-16",
+   "from": "2026-11-16",
+   "to": "2026-11-27",
+   "action": "LIVE COVERAGE"
+  },
+  {
+   "entity": "Foundayo",
+   "aliases": [
+    "foundayo",
+    "orforglipron"
+   ],
+   "decided": "2026-11-17",
+   "from": "2026-11-16",
+   "to": "2026-11-18",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Haftu Strintzos",
+   "aliases": [
+    "strintzos"
+   ],
+   "decided": "2026-11-14",
+   "from": "2026-11-14",
+   "to": "2026-11-15",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "International Men's Day",
+   "aliases": [
+    "international men's day",
+    "international mens day"
+   ],
+   "decided": "2026-11-14",
+   "from": "2026-11-14",
+   "to": "2026-11-19",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Special Forces season 5 finale",
+   "aliases": [
+    "special forces"
+   ],
+   "decided": "2026-11-14",
+   "from": "2026-11-14",
+   "to": "2026-11-15",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Abdul El-Sayed",
+   "aliases": [
+    "el-sayed",
+    "el sayed"
+   ],
+   "decided": "2026-11-14",
+   "from": "2026-11-14",
+   "to": "2026-11-15",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Peptides infection warning",
+   "aliases": [
+    "peptide"
+   ],
+   "decided": "2026-11-14",
+   "from": "2026-11-14",
+   "to": "2026-11-15",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Chris Hemsworth (Doomsday)",
+   "aliases": [
+    "hemsworth"
+   ],
+   "decided": "2026-11-14",
+   "from": "2026-11-14",
+   "to": "2026-11-15",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Mongolia president bench press",
+   "aliases": [
+    "mongolia"
+   ],
+   "decided": "2026-11-14",
+   "from": "2026-11-13",
+   "to": "2026-11-15",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Nicolas Cage / Madden",
+   "aliases": [
+    "nicolas cage",
+    "madden"
+   ],
+   "decided": "2026-11-14",
+   "from": "2026-11-13",
+   "to": "2026-11-15",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Low testosterone and cancer",
+   "aliases": [
+    "testosterone"
+   ],
+   "decided": "2026-11-18",
+   "from": "2026-11-17",
+   "to": "2026-11-19",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Grizzly vs gorilla",
+   "aliases": [
+    "gorilla",
+    "grizzly"
+   ],
+   "decided": "2026-11-18",
+   "from": "2026-11-17",
+   "to": "2026-11-19",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Beer, wine, spirits and the heart",
+   "aliases": [
+    "beer",
+    "wine",
+    "spirits",
+    "alcohol"
+   ],
+   "decided": "2026-11-19",
+   "from": "2026-11-18",
+   "to": "2026-11-20",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Teremoana Teremoana",
+   "aliases": [
+    "teremoana"
+   ],
+   "decided": "2026-11-20",
+   "from": "2026-11-18",
+   "to": "2026-11-21",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Turmeric for knee pain",
+   "aliases": [
+    "turmeric"
+   ],
+   "decided": "2026-11-20",
+   "from": "2026-11-19",
+   "to": "2026-11-21",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Physical: Asia season 2",
+   "aliases": [
+    "physical asia",
+    "physical: asia"
+   ],
+   "decided": "2026-11-20",
+   "from": "2026-11-20",
+   "to": "2026-11-26",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Henry Cavill",
+   "aliases": [
+    "cavill"
+   ],
+   "decided": "2026-11-20",
+   "from": "2026-11-16",
+   "to": "2026-11-21",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Strava x HYROX",
+   "aliases": [
+    "strava"
+   ],
+   "decided": "2026-11-20",
+   "from": "2026-11-19",
+   "to": "2026-11-21",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Coastal drownings (SLSA)",
+   "aliases": [
+    "drown"
+   ],
+   "decided": "2026-11-21",
+   "from": "2026-11-20",
+   "to": "2026-11-22",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "War Machine 2",
+   "aliases": [
+    "war machine"
+   ],
+   "decided": "2026-11-21",
+   "from": "2026-11-19",
+   "to": "2026-11-22",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Wegovy pill on sale",
+   "aliases": [
+    "wegovy"
+   ],
+   "decided": "2026-11-22",
+   "from": "2026-11-20",
+   "to": "2026-11-23",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Federal peptides inquiry",
+   "aliases": [
+    "peptide"
+   ],
+   "decided": "2026-11-22",
+   "from": "2026-11-21",
+   "to": "2026-11-23",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Backyard ultra record",
+   "aliases": [
+    "backyard"
+   ],
+   "decided": "2026-11-23",
+   "from": "2026-11-22",
+   "to": "2026-11-24",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Jake Gyllenhaal",
+   "aliases": [
+    "gyllenhaal"
+   ],
+   "decided": "2026-11-23",
+   "from": "2026-11-22",
+   "to": "2026-11-24",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Navajo Stirling",
+   "aliases": [
+    "navajo stirling",
+    "stirling"
+   ],
+   "decided": "2026-11-23",
+   "from": "2026-11-21",
+   "to": "2026-11-24",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Keto and fatty liver",
+   "aliases": [
+    "keto",
+    "fatty liver"
+   ],
+   "decided": "2026-11-23",
+   "from": "2026-11-21",
+   "to": "2026-11-24",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Robert Pattinson as Bond",
+   "aliases": [
+    "pattinson",
+    "james bond",
+    "007"
+   ],
+   "decided": "2026-11-23",
+   "from": "2026-11-16",
+   "to": "2026-11-23",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Alan Ritchson workout",
+   "aliases": [
+    "ritchson"
+   ],
+   "decided": "2026-11-23",
+   "from": "2026-11-21",
+   "to": "2026-11-24",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "David Corenswet / Mr. Irrelevant",
+   "aliases": [
+    "corenswet",
+    "mr. irrelevant",
+    "mr irrelevant"
+   ],
+   "decided": "2026-11-24",
+   "from": "2026-11-23",
+   "to": "2026-11-25",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "I Play Rocky / Anthony Ippolito",
+   "aliases": [
+    "ippolito",
+    "i play rocky"
+   ],
+   "decided": "2026-11-24",
+   "from": "2026-11-22",
+   "to": "2026-11-25",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Tai Tuivasa",
+   "aliases": [
+    "tuivasa"
+   ],
+   "decided": "2026-11-24",
+   "from": "2026-11-23",
+   "to": "2026-11-27",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Jon Henricks",
+   "aliases": [
+    "henricks"
+   ],
+   "decided": "2026-11-25",
+   "from": "2026-11-21",
+   "to": "2026-11-25",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Chris Hemsworth (final trailer)",
+   "aliases": [
+    "hemsworth",
+    "doomsday"
+   ],
+   "decided": "2026-11-25",
+   "from": "2026-11-24",
+   "to": "2026-11-26",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Gold Coast Marathon ballot",
+   "aliases": [
+    "gold coast marathon"
+   ],
+   "decided": "2026-11-25",
+   "from": "2026-11-24",
+   "to": "2026-11-26",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Kayla Harrison (Rousey callout)",
+   "aliases": [
+    "kayla harrison",
+    "rousey"
+   ],
+   "decided": "2026-11-25",
+   "from": "2026-11-24",
+   "to": "2026-11-26",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "ESSA GP strength check",
+   "aliases": [
+    "essa",
+    "strength check",
+    "gp strength"
+   ],
+   "decided": "2026-11-25",
+   "from": "2026-11-25",
+   "to": "2026-11-26",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Eddie Cha",
+   "aliases": [
+    "eddie cha"
+   ],
+   "decided": "2026-11-26",
+   "from": "2026-11-25",
+   "to": "2026-11-27",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "NRL bans wrestling coaches",
+   "aliases": [
+    "wrestling coach",
+    "wrestling"
+   ],
+   "decided": "2026-11-26",
+   "from": "2026-11-25",
+   "to": "2026-11-27",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Creatine over 50",
+   "aliases": [
+    "creatine"
+   ],
+   "decided": "2026-11-26",
+   "from": "2026-11-25",
+   "to": "2026-11-27",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Ice baths review",
+   "aliases": [
+    "ice bath"
+   ],
+   "decided": "2026-11-26",
+   "from": "2026-11-25",
+   "to": "2026-11-27",
+   "action": "UPDATE"
+  },
+  {
+   "entity": "Ezra Frech",
+   "aliases": [
+    "ezra frech",
+    "frech"
+   ],
+   "decided": "2026-11-27",
+   "from": "2026-11-25",
+   "to": "2026-11-27",
+   "action": "NEW PAGE"
+  },
+  {
+   "entity": "Alan Ritchson birthday",
+   "aliases": [
+    "ritchson"
+   ],
+   "decided": "2026-11-28",
+   "from": "2026-11-25",
+   "to": "2026-11-27",
+   "action": "UPDATE"
+  }
+ ],
+ "negatives": [
+  {
+   "entity": "Tom Tate bowls-club land deal",
+   "aliases": [
+    "tom tate"
+   ]
+  },
+  {
+   "entity": "Jeremiah Nanai",
+   "aliases": [
+    "nanai"
+   ]
+  },
+  {
+   "entity": "AFLW grand final",
+   "aliases": [
+    "aflw"
+   ]
+  },
+  {
+   "entity": "Footy transfer and trade news",
+   "aliases": [
+    "trade",
+    "transfer",
+    "draft"
+   ]
+  },
+  {
+   "entity": "US GLP-1 wire stories",
+   "aliases": [
+    "thanksgiving",
+    "breast density",
+    "glp-1 users"
+   ]
+  },
+  {
+   "entity": "IShowSpeed / gym humour shorts",
+   "aliases": [
+    "ishowspeed",
+    "speed proves",
+    "gym humour",
+    "funny"
+   ]
+  },
+  {
+   "entity": "Already answered: Sam Sulek age",
+   "aliases": [
+    "sam sulek age"
+   ]
+  },
+  {
+   "entity": "Already answered: Samson Dauda age",
+   "aliases": [
+    "samson dauda age",
+    "dauda age"
+   ]
+  },
+  {
+   "entity": "Already answered: War Machine 2 release date",
+   "aliases": [
+    "war machine 2 release date"
+   ]
+  },
+  {
+   "entity": "Jaime Chapman",
+   "aliases": [
+    "jaime chapman"
+   ]
+  },
+  {
+   "entity": "Mario Fenech",
+   "aliases": [
+    "fenech"
+   ]
+  },
+  {
+   "entity": "Molly Meldrum",
+   "aliases": [
+    "meldrum"
+   ]
+  },
+  {
+   "entity": "Miley Cyrus",
+   "aliases": [
+    "miley"
+   ]
+  },
+  {
+   "entity": "AFL awards",
+   "aliases": [
+    "brownlow",
+    "afl awards"
+   ]
+  },
+  {
+   "entity": "Byron break-in",
+   "aliases": [
+    "byron"
+   ]
+  },
+  {
+   "entity": "Joseph Zada",
+   "aliases": [
+    "zada"
+   ]
+  },
+  {
+   "entity": "Brazil military MMA show",
+   "aliases": [
+    "brazil"
+   ]
+  },
+  {
+   "entity": "Karl Bushby",
+   "aliases": [
+    "bushby"
+   ]
+  },
+  {
+   "entity": "HYROX drug testing",
+   "aliases": [
+    "drug test"
+   ]
+  },
+  {
+   "entity": "PUMA HYROX shoe",
+   "aliases": [
+    "puma"
+   ]
+  },
+  {
+   "entity": "Tszyu drug-testing row",
+   "aliases": [
+    "tszyu"
+   ]
+  },
+  {
+   "entity": "Barbara Eden",
+   "aliases": [
+    "barbara eden"
+   ]
+  },
+  {
+   "entity": "Stephen Thompson",
+   "aliases": [
+    "stephen thompson",
+    "wonderboy"
+   ]
+  },
+  {
+   "entity": "Gable Steveson",
+   "aliases": [
+    "steveson"
+   ]
+  },
+  {
+   "entity": "Mel Robbins",
+   "aliases": [
+    "mel robbins"
+   ]
+  },
+  {
+   "entity": "Dana White",
+   "aliases": [
+    "dana white"
+   ]
+  },
+  {
+   "entity": "Beatriz Mesquita",
+   "aliases": [
+    "mesquita"
+   ]
+  },
+  {
+   "entity": "IBS fibre",
+   "aliases": [
+    "ibs",
+    "fibre"
+   ]
+  },
+  {
+   "entity": "Andrew Jacked",
+   "aliases": [
+    "andrew jacked"
+   ]
+  },
+  {
+   "entity": "Aimee Cringle age",
+   "aliases": [
+    "cringle age"
+   ]
+  },
+  {
+   "entity": "Black Friday",
+   "aliases": [
+    "black friday"
+   ]
+  },
+  {
+   "entity": "GTA VI",
+   "aliases": [
+    "gta",
+    "grand theft auto"
+   ]
+  },
+  {
+   "entity": "Miss Universe",
+   "aliases": [
+    "miss universe"
+   ]
+  },
+  {
+   "entity": "Cricket",
+   "aliases": [
+    "cricket",
+    "ashes",
+    "t20"
+   ]
+  },
+  {
+   "entity": "Soham murders",
+   "aliases": [
+    "soham"
+   ]
+  },
+  {
+   "entity": "Flight Centre breach",
+   "aliases": [
+    "flight centre"
+   ]
+  }
+ ]
+}

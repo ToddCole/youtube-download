@@ -159,7 +159,7 @@ class Desk:
     def _prefilter(self, lines: list[dict], call_structured) -> Prefilter:
         return call_structured(self._client(), model=PREFILTER_MODEL, system=PREFILTER_SYSTEM,
                                user_content=json.dumps({"stories": lines}, ensure_ascii=False),
-                               output_format=Prefilter, max_tokens=6000, usage=self.usage[PREFILTER_MODEL],
+                               output_format=Prefilter, max_tokens=16000, usage=self.usage[PREFILTER_MODEL],
                                ledger=self.ledger)
 
     def judge(self, candidates: list[dict], history: list[dict], today: str,
@@ -173,5 +173,5 @@ class Desk:
                 + (f"## How this desk's past picks turned out\n{lessons}\n\n" if lessons else "")
                 + f"## Candidates\n{json.dumps(candidates, ensure_ascii=False)}")
         return call_structured(self._client(), model=JUDGE_MODEL, system=system, user_content=user,
-                               output_format=Verdict, max_tokens=12000, usage=self.usage[JUDGE_MODEL],
+                               output_format=Verdict, max_tokens=24000, usage=self.usage[JUDGE_MODEL],
                                ledger=self.ledger, effort=os.environ.get("MFO_DESK_EFFORT", "medium"))

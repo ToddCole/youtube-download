@@ -191,6 +191,9 @@ def run_cycle(with_claude: bool | None, alert: bool) -> int:
                 # Paid scans off: the free Google side and the digest still run daily.
                 if os.environ.get("OPENSEO_API_KEY"):
                     steps.append(run_step("seo_free", [py, "seo_opportunity.py", "--free"], 600))
+                # The Opportunity Desk (paid, ~US$0.10 a day, capped): before the digest so it leads.
+                if os.environ.get("MFO_DESK") == "1":
+                    steps.append(run_step("desk", [py, "-m", "desk"], 900))
                 if alert and (os.environ.get("NTFY_TOPIC") or mailer.configured()):
                     steps.append(run_step("digest", [py, "digest.py", "--free"], 60))
             if claude_slot:

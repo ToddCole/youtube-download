@@ -1,0 +1,229 @@
+"""Opportunity Desk (no network, no paid calls). Fixtures replay real cases
+from 20-27 Nov 2026."""
+
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from desk import briefs, calendar, candidates, competitors, coverage, judge, learn, output, people, pipeline  # noqa: E402
+
+SITE = "https://mensfitnessonline.com.au"
+SULEK = {"url": f"{SITE}/sam-sulek-diet-workout/", "slug": "sam-sulek-diet-workout", "date": "2026-10-01T00:00",
+         "title": "Sam Sulek diet and workout", "headings": ["His workout", "His diet"],
+         "text": "Sam Sulek is an American bodybuilder and YouTuber from Ohio, born on 7 February 2002. He trains six days."}
+WINNER = {"url": f"{SITE}/physical-asia-winner/", "slug": "physical-asia-winner", "date": "2026-10-20T00:00",
+          "title": "Physical: Asia winner. Season 2?", "headings": ["Who won", "Season 2: what we know"],
+          "text": "Team Korea won Physical: Asia. Netflix confirmed season 2 for 2027."}
+WM2 = {"url": f"{SITE}/war-machine-2/", "slug": "war-machine-2", "date": "2026-11-21T16:00",
+       "title": "War Machine 2: release date, cast and what we know", "headings": ["Release date", "Cast"],
+       "text": "No release date has been announced."}
+C2K = {"url": f"{SITE}/coast-to-kosci/", "slug": "coast-to-kosci", "date": "2026-11-16T12:00",
+       "title": "Coast to Kosci 2026: course, runners and how to follow", "headings": [],
+       "text": "Start: 5:30am AEDT, Friday 20 November, Boydtown Beach.\nCut-off 3:30am on Sunday 22 November.\nSources: race site, 16 November 2026."}
+RITCHSON = {"name": "Alan Ritchson", "wiki_title": "Alan Ritchson", "qid": "Q1", "birth_date": "1982-11-28",
+            "description": "American actor", "mfo_urls": [f"{SITE}/alan-ritchson-workout/"]}
+PEOPLE = {"people": {"Alan Ritchson": RITCHSON}, "checked": {}}
+
+
+class CoverageTests(unittest.TestCase):
+    def test_27_nov_rising_searches_already_answered(self):
+        for q, page in (("sam sulek age", SULEK), ("war machine 2 release date", WM2)):
+            cov = coverage.coverage(q, [page])
+            self.assertTrue(coverage.is_answered(cov), (q, cov))
+
+    def test_season_section_is_not_enough(self):
+        cov = coverage.coverage("physical asia season 2", [WINNER])
+        self.assertEqual(cov["status"], "mentioned")
+        self.assertFalse(coverage.is_answered(cov))
+
+    def test_no_page(self):
+        self.assertEqual(coverage.coverage("ezra frech", [SULEK])["status"], "none")
+
+    def test_entity_words_keep_name_numbers(self):
+        self.assertEqual(coverage.entity_words("physical 100 season 3"), ["physical", "100"])
+
+
+class CalendarTests(unittest.TestCase):
+    def test_race_flagged_ahead_and_sources_line_ignored(self):
+        hooks = calendar.hooks([C2K], {"people": {}}, date(2026, 11, 18))
+        self.assertEqual([(h["kind"], h["start"]) for h in hooks], [("race", "2026-11-20")])
+        self.assertEqual(hooks[0]["when"], "in 2 days")
+
+    def test_birthday_one_to_three_days_ahead(self):
+        self.assertEqual(calendar.hooks([], PEOPLE, date(2026, 11, 24)), [])
+        h = calendar.hooks([], PEOPLE, date(2026, 11, 26))
+        self.assertEqual(h[0]["snippet"], "Alan Ritchson turns 44 on 28 November")
+
+
+class PeopleTests(unittest.TestCase):
+    def test_name_candidates_from_slug_and_title(self):
+        c = people.name_candidates({"slug": "alan-ritchson-workout", "title": "Alan Ritchson workout and diet"})
+        self.assertIn("Alan Ritchson", c)
+        self.assertEqual(people.name_candidates({"slug": "how-strong-is-a-gorilla", "title": "How strong is a gorilla?"}), [])
+
+    def test_spike_against_median(self):
+        day = date(2026, 11, 25)
+        views = {(day - timedelta(days=n)).strftime("%Y%m%d"): 3000 for n in range(1, 15)}
+        views[day.strftime("%Y%m%d")] = 260000
+        self.assertEqual(people.spike(views, day)["ratio"], 86.7)
+        views[day.strftime("%Y%m%d")] = 5000
+        self.assertIsNone(people.spike(views, day))
+
+    def test_age_on(self):
+        self.assertEqual(people.age_on("1982-11-28", date(2026, 11, 27)), 43)
+        self.assertEqual(people.age_on("1982-11-28", date(2026, 11, 28)), 44)
+
+
+class CompetitorTests(unittest.TestCase):
+    RSS = ("<rss><channel><item><title>Tai Tuivasa set for UFC return - Sherdog</title><link>https://x/1</link>"
+           "<pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate></item>"
+           "<item><title>Old story - Fox Sports</title><link>https://x/2</link><pubDate>Sat, 06 Sep 2025 09:00:00 GMT</pubDate></item>"
+           "</channel></rss>")
+
+    def test_query_is_date_bounded(self):
+        q = competitors.query({"site": "sherdog.com", "terms": "all"}, [], date(2026, 11, 24))
+        self.assertEqual(q, "site:sherdog.com after:2026-11-22 before:2026-11-25")
+
+    def test_old_and_future_items_dropped(self):
+        cfg = {"body_terms": [], "outlets": [{"name": "Sherdog", "site": "sherdog.com", "terms": "all"}]}
+        got = competitors.fetch(date(2026, 11, 24), cfg, get=lambda url: self.RSS,
+                                cutoff=datetime(2026, 11, 23, 20, 5, tzinfo=timezone.utc))
+        self.assertEqual([i["term"] for i in got], ["Tai Tuivasa set for UFC return"])
+        none = competitors.fetch(date(2026, 11, 24), cfg, get=lambda url: self.RSS,
+                                 cutoff=datetime(2026, 11, 23, 8, 0, tzinfo=timezone.utc))
+        self.assertEqual(none, [])
+
+    def test_news_for_keeps_outlet(self):
+        got = competitors.news_for("Tai Tuivasa", date(2026, 11, 24), get=lambda url: self.RSS)
+        self.assertEqual(got[0]["outlet"], "Sherdog")
+        self.assertEqual(got[0]["source"], "news_search")
+
+
+class ClusterTests(unittest.TestCase):
+    def test_wire_copies_merge_and_people_resolve(self):
+        items = [{"source": "news", "term": t} for t in (
+            "As GLP-1 use grows, many rethink Thanksgiving dinner", "Doctors Advise GLP-1 Users to Manage Meals",
+            "Breast density changes with GLP-1 weight loss")]
+        items += [{"source": "calendar", "term": "Alan Ritchson", "person": RITCHSON},
+                  {"source": "news", "term": "Alan Ritchson says War Machine 2 shoot starts"}]
+        stories = candidates.cluster(items, candidates.Resolver([], PEOPLE))
+        by = {s["entity"]: s for s in stories}
+        self.assertEqual(len(by["glp-1 drugs"]["items"]), 3)
+        self.assertEqual(by["alan ritchson"]["sources"], ["calendar", "news"])
+
+
+class FakeDesk:
+    """Stands in for judge.Desk: no network, no spend."""
+
+    def __init__(self, keep_ids=None):
+        from trend_radar.claude_client import UsageTotals
+
+        self.keep_ids = keep_ids
+        self.usage = {judge.PREFILTER_MODEL: UsageTotals(model=judge.PREFILTER_MODEL)}
+        self.seen = None
+
+    def cost(self):
+        return 0.0
+
+    def prefilter(self, lines):
+        return judge.Prefilter(keep=[judge.Keep(id=l["id"], kind="person", queries=[l["entity"] + " workout"], why="body story")
+                                     for l in lines if l["kind"] == "person"])
+
+    def judge(self, cands, history, today, recent_sent=None, lessons=""):
+        self.seen = cands
+        c = cands[0]
+        return judge.Verdict(nothing_today=False, note="One pick.", rejected=[], picks=[judge.Pick(
+            id=c["id"], rank=1, action="UPDATE", update_slug="/alan-ritchson-workout/", gap="no birthday line",
+            headline="Alan Ritchson turns 44", why_now="Birthday tomorrow.", angle="Training at 44.",
+            target_queries=["alan ritchson age"], facts_to_confirm=["birth date"], deadline="today",
+            confidence="medium", would_change="none", reason="dated hook",
+            scores=judge.Scores(fit=5, demand=4, timeliness=5, winnability=4, effort=5))])
+
+
+class PipelineTests(unittest.TestCase):
+    def test_run_end_to_end_offline(self):
+        import os
+
+        os.environ["MFO_DESK_OFFLINE"] = "1"
+        page = {"url": f"{SITE}/alan-ritchson-workout/", "slug": "alan-ritchson-workout", "date": "2026-11-23T10:00",
+                "title": "Alan Ritchson workout and diet", "headings": [], "text": "He turns 44 on Saturday."}
+        fake = FakeDesk()
+        inp = pipeline.Inputs(run_at=datetime(2026, 11, 26, 20, 5, tzinfo=timezone.utc), pages=[page],
+                              people_cache=PEOPLE, history=[], news_lookup=lambda *a: [])
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            inp.db_path = Path(tmp) / "none.db"
+            out = pipeline.run(inp, fake)
+        self.assertEqual(out["day"], "2026-11-27")
+        self.assertEqual(len(out["picks"]), 1)
+        pick = out["picks"][0]
+        self.assertEqual(pick["entity"], "alan ritchson")
+        self.assertEqual([(q["query"], q["mfo"]) for q in fake.seen[0]["searches"]],
+                         [("alan ritchson", "primary"), ("alan ritchson workout", "primary")])
+        md = output.markdown(out)
+        self.assertIn("UPDATE /alan-ritchson-workout/: no birthday line", md)
+        self.assertIn("The person: Alan Ritchson, age 43", md)
+
+
+class OutputTests(unittest.TestCase):
+    def test_nothing_today(self):
+        r = {"day": "2026-11-27", "note": "Quiet day.", "nothing_today": True, "picks": []}
+        self.assertIn("Nothing worth writing today.", output.markdown(r))
+        self.assertEqual(output.digest_messages(r)[0]["title"], "🗞 Opportunity Desk: nothing worth writing today")
+
+    def test_scan_id(self):
+        self.assertEqual(output.scan_id("2026-11-27"), 820261127)
+
+
+class LearnTests(unittest.TestCase):
+    def test_outcome_published_and_not_done(self):
+        pick = {"day": "2026-11-25", "entity": "ezra frech", "rank": 1, "scan_id": 820261125, "slug": None}
+        page = {"url": f"{SITE}/ezra-frech/", "slug": "ezra-frech", "title": "Ezra Frech", "date": "2026-11-27T09:00"}
+        self.assertEqual(learn.outcome(pick, [page], {})["status"], "published")
+        old = {**pick, "day": "2026-11-01"}
+        self.assertEqual(learn.outcome(old, [], {(820261125, 1): "down"})["status"], "not done")
+
+    def test_lessons_line(self):
+        rows = [{"kind": "person", "action": "NEW PAGE", "entity": "a", "outcome": {"status": "published"}},
+                {"kind": "person", "action": "NEW PAGE", "entity": "b", "outcome": {"status": "not done", "vote": "down"}}]
+        text = learn.lessons(rows)
+        self.assertIn("person / NEW PAGE: 1 of 2 picks got done", text)
+        self.assertIn("Voted 👎 (not for MFO): b", text)
+
+
+class NoTargetsInPromptsTests(unittest.TestCase):
+    """The backtest checks the Desk finds these. They must not be in what it's told."""
+
+    def test_prompts_name_no_backtest_story(self):
+        labels = json.loads((Path(judge.__file__).parent / "backtest_labels.json").read_text(encoding="utf-8"))
+        text = (judge.PREFILTER_SYSTEM + judge.JUDGE_SYSTEM_HEAD + judge.house_rules()).lower()
+        for p in labels["positives"]:
+            for alias in p["aliases"]:
+                if len(alias) >= 5 and alias not in ("wrestling", "creatine", "backyard", "spirits", "special forces"):
+                    self.assertNotIn(alias.lower(), text, f"{alias!r} ({p['entity']}) is in a Desk prompt")
+
+
+class BacktestScoreTests(unittest.TestCase):
+    def test_scoring(self):
+        from desk import backtest
+
+        labels = {"positives": [{"entity": "Ezra Frech", "aliases": ["frech"], "from": "2026-11-25", "to": "2026-11-27",
+                                 "decided": "2026-11-27", "action": "NEW PAGE"}],
+                  "negatives": [{"entity": "Tom Tate", "aliases": ["tom tate"]}]}
+        days = {"2026-11-26": [{"entity": "ezra frech", "headline": "Ezra Frech", "action": "NEW PAGE"}],
+                "2026-11-27": [{"entity": "tom tate", "headline": "Tom Tate land deal"},
+                               {"entity": "x", "headline": "Something else"}]}
+        r = backtest.score(days, labels)
+        self.assertEqual((r["caught"], r["good"], r["noise"], r["unlabelled"]), (1, 1, 1, 1))
+        self.assertEqual(r["recall"], 1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

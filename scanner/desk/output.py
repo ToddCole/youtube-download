@@ -1,0 +1,132 @@
+"""The Opportunity Desk in three places:
+
+1. reports/opportunities-latest.md : the briefs, ready to paste into the
+   writing session (plain text, short lines);
+2. reports/opportunities-latest.json : what the Today board shows;
+3. digest messages (ntfy + email), first in the morning digest.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+SCANNER_DIR = Path(__file__).resolve().parent.parent
+REPORTS = SCANNER_DIR / "reports"
+MD = REPORTS / "opportunities-latest.md"
+JSON = REPORTS / "opportunities-latest.json"
+SITE = "https://mensfitnessonline.com.au"
+
+
+def _k(n) -> str:
+    if n is None:
+        return "?"
+    return f"{n / 1000:.1f}k".replace(".0k", "k") if n >= 1000 else str(n)
+
+
+def demand_lines(pick: dict, limit: int = 4) -> list[str]:
+    out = []
+    for q in (pick.get("searches") or [])[:limit]:
+        bits = [f"AU {_k(q.get('au'))}/mo", f"US {_k(q.get('us'))}/mo"]
+        if q.get("kd") is not None:
+            bits.append(f"KD {q['kd']}")
+        g = q.get("gsc")
+        if g:
+            bits.append(f"MFO #{g['position']} ({g['impressions_28d']} impressions in 28 days)")
+        status = {"primary": "MFO page built for it", "answered": "MFO page already answers it",
+                  "mentioned": "MFO only mentions it", "gap": "MFO page doesn't answer it", "none": "no MFO page"}[q["mfo"]]
+        out.append(f"- \"{q['query']}\": " + ", ".join(bits) + f". {status}" + (f" ({q['mfo_page']})" if q.get("mfo_page") else ""))
+    return out
+
+
+def action_line(pick: dict) -> str:
+    if pick["action"] == "UPDATE":
+        return f"UPDATE {pick.get('update_slug') or '?'}" + (f": {pick['gap']}" if pick.get("gap") else "")
+    if pick["action"] == "LIVE COVERAGE":
+        return f"LIVE COVERAGE on {pick.get('update_slug') or 'a new page'}"
+    return "NEW PAGE"
+
+
+def brief_markdown(pick: dict, n: int) -> str:
+    person = pick.get("person") or {}
+    lines = [f"## {n}. {pick['headline']}", "", f"Action: {action_line(pick)}",
+             f"Deadline: {pick['deadline']}. Confidence: {pick['confidence']} ({pick['would_change']})", "",
+             f"Why now: {pick['why_now']}"]
+    if pick.get("first_seen"):
+        lines.append(f"First seen: {pick['first_seen'].replace('T', ' ')} UTC")
+    lines += ["", "Demand:"] + (demand_lines(pick) or ["- no search data yet"])
+    if person:
+        who = [person.get("name")]
+        if person.get("age") is not None:
+            who.append(f"age {person['age']}")
+        if person.get("nickname"):
+            who.append(f"nickname \"{person['nickname']}\"")
+        if person.get("nationality"):
+            who.append("/".join(person["nationality"]))
+        if person.get("description"):
+            who.append(person["description"])
+        lines += ["", "The person: " + ", ".join(str(w) for w in who if w)]
+    lines += ["", f"Angle: {pick['angle']}", "", "Facts to confirm:"] + [f"- {f}" for f in pick.get("facts_to_confirm") or []]
+    if pick.get("sources"):
+        lines += ["", "Sources:"] + [f"- {s['label']}: {s['text']} {s['url']}" for s in pick["sources"]]
+    socials = person.get("socials") or []
+    lines += ["", "Their own channels to embed:"] + ([f"- {s['site']}: {s['url']}" for s in socials]
+                                                    or ["- none listed on Wikidata; check their verified accounts"])
+    lines += ["", "Images:"] + [f"- {i['what']}" + (f": {i['url']}" if i.get("url") else "") for i in pick.get("images") or []]
+    if pick.get("internal_links"):
+        lines += ["", "Link from / to:"] + [f"- {l['url']} ({l['title']})" for l in pick["internal_links"]]
+    lines += ["", f"Search targets: {', '.join(pick.get('target_queries') or [])}",
+              f"Why this one: {pick['reason']}"]
+    return "\n".join(lines)
+
+
+def markdown(result: dict) -> str:
+    day = result["day"]
+    head = [f"# MFO Opportunity Desk: {day}", "", result.get("note") or ""]
+    if result.get("nothing_today") or not result.get("picks"):
+        return "\n".join(head + ["", "Nothing worth writing today."]) + "\n"
+    body = [brief_markdown(p, n) for n, p in enumerate(result["picks"], 1)]
+    turned = [f"- {r['id']}: {r['reason']}" for r in result.get("rejected") or []]
+    tail = ["", "## Turned down", ""] + turned if turned else []
+    cost = f"\nDesk cost today: US${result.get('cost_usd', 0):.3f}\n"
+    return "\n".join(head) + "\n\n" + "\n\n".join(body) + "\n" + "\n".join(tail) + cost
+
+
+def scan_id(day_iso: str) -> int:
+    """Stand-in scan id for votes: 8YYYYMMDD (free days use 9YYYYMMDD)."""
+    return int("8" + day_iso.replace("-", ""))
+
+
+def write(result: dict) -> tuple[Path, Path]:
+    REPORTS.mkdir(exist_ok=True)
+    result["scan_id"] = scan_id(result["day"])
+    for n, p in enumerate(result.get("picks") or [], 1):
+        p["brief_md"] = brief_markdown(p, n)
+    MD.write_text(markdown(result), encoding="utf-8")
+    JSON.write_text(json.dumps(result, indent=1, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
+    return MD, JSON
+
+
+def digest_messages(result: dict | None) -> list[dict]:
+    """ntfy messages: one header, then one per pick (short; the full brief is in the .md)."""
+    if not result:
+        return []
+    if result.get("nothing_today") or not result.get("picks"):
+        return [{"title": "🗞 Opportunity Desk: nothing worth writing today", "message": result.get("note") or "",
+                 "priority": 3, "tags": ["newspaper"]}]
+    msgs = [{"title": f"🗞 Opportunity Desk: {len(result['picks'])} pick{'s' if len(result['picks']) > 1 else ''} today",
+             "message": result.get("note") or "", "priority": 4, "tags": ["newspaper"]}]
+    for n, p in enumerate(result["picks"], 1):
+        best = next((q for q in p.get("searches") or [] if q.get("au") or q.get("us")), None)
+        demand = f"\n{best['query']}: AU {_k(best.get('au'))}, US {_k(best.get('us'))}" if best else ""
+        msgs.append({"title": f"{n}. {action_line(p)[:60]}", "priority": 4 if p["deadline"] == "today" else 3,
+                     "message": f"{p['headline']}\n{p['why_now']}{demand}\nDeadline: {p['deadline']} · {p['confidence']} confidence",
+                     "tags": ["dart"], "desk_rank": n})
+    return msgs
+
+
+def load_latest() -> dict | None:
+    try:
+        return json.loads(JSON.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None

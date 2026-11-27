@@ -70,13 +70,16 @@ def parse_rss(xml: str, outlet: str) -> list[dict]:
         title = html.unescape(re.sub(r"<[^>]+>", "", (re.search(r"<title>(.*?)</title>", item, re.S) or [None, ""])[1]))
         link = (re.search(r"<link>(.*?)</link>", item, re.S) or [None, ""])[1]
         pub = (re.search(r"<pubDate>(.*?)</pubDate>", item, re.S) or [None, ""])[1]
-        title = re.sub(r"\s+-\s+[^-]{2,40}$", "", title).strip()  # " - Fox Sports"
+        m = re.search(r"\s+-\s+([^-]{2,40})$", title)  # " - Fox Sports"
+        by = m.group(1).strip() if m else None
+        title = title[:m.start()].strip() if m else title.strip()
         try:
             published = parsedate_to_datetime(pub).isoformat()
         except (TypeError, ValueError):
             published = None
         if title:
-            out.append({"source": "competitor", "outlet": outlet, "term": title, "url": link,
+            out.append({"source": "competitor", "outlet": outlet if outlet != "news search" else (by or outlet),
+                        "term": title, "url": link,
                         "published": published, "traffic": f"{outlet}, first-mover"})
     return out
 
@@ -101,3 +104,23 @@ def fetch(day: date, cfg: dict | None = None, get=None, cutoff: datetime | None 
             items = [i for i in items if i["published"] <= cutoff.isoformat()]
         out += items[:25]
     return out
+
+
+def news_for(name: str, day: date, cutoff: datetime | None = None, get=None, limit: int = 4) -> list[dict]:
+    """Why is this name moving? Headlines naming it from the 3 days before
+    `day` (Google News, date-bounded, so the backtest can replay it)."""
+    from trending import http_get
+
+    get = get or (lambda url: http_get(url, timeout=30).decode("utf-8", errors="replace"))
+    q = f'"{name}" after:{(day - timedelta(days=3)).isoformat()} before:{(day + timedelta(days=1)).isoformat()}'
+    try:
+        items = parse_rss(get(GNEWS.format(q=quote_plus(q))), "news search")
+    except Exception:  # noqa: BLE001
+        return []
+    floor = (day - timedelta(days=4)).isoformat()
+    items = [i for i in items if i["published"] and i["published"][:10] >= floor
+             and (not cutoff or i["published"] <= cutoff.isoformat())]
+    for i in items:
+        i["source"] = "news_search"
+        i["traffic"] = f"{i['outlet']}, news"
+    return items[:limit]

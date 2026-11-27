@@ -51,6 +51,7 @@ def _wikidata_extras(qid: str) -> dict:
 
 
 def internal_links(entity: str, headline: str, pages: list[dict], exclude: str | None, limit: int = 5) -> list[dict]:
+    """MFO pages on the same subject first, then pages whose text names it."""
     from desk import coverage
 
     out, seen = [], {exclude} if exclude else set()
@@ -58,16 +59,18 @@ def internal_links(entity: str, headline: str, pages: list[dict], exclude: str |
         if p["url"] not in seen:
             seen.add(p["url"])
             out.append({"url": p["url"].replace(SITE, ""), "title": p.get("title"), "why": "same subject"})
-    hw = set(coverage.words(headline + " " + entity)) - {"how", "what", "age", "workout"}
-    scored = []
-    for p in pages:
-        if p["url"] in seen:
-            continue
-        overlap = len(hw & set(coverage.words(p.get("title"))))
-        if overlap >= 2:
-            scored.append((overlap, p))
-    for _, p in sorted(scored, key=lambda t: -t[0])[: max(0, limit - len(out))]:
-        out.append({"url": p["url"].replace(SITE, ""), "title": p.get("title"), "why": "related"})
+    name = entity.lower()
+    if len(name.split()) >= 2:
+        hits = []
+        for p in pages:
+            if p["url"] in seen:
+                continue
+            n = (p.get("text") or "").lower().count(name)
+            if n:
+                hits.append((n, p))
+        for _, p in sorted(hits, key=lambda t: -t[0])[: max(0, limit - len(out))]:
+            seen.add(p["url"])
+            out.append({"url": p["url"].replace(SITE, ""), "title": p.get("title"), "why": "names the subject"})
     return out[:limit]
 
 

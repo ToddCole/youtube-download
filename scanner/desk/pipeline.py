@@ -23,11 +23,17 @@ class Inputs:
     openseo_client: object = None
     openseo_ledger: object = None
     exclude: set = field(default_factory=set)   # entities never to pick again (hard)
-    recent_sent: list[dict] = field(default_factory=list)  # Desk picks of the last 3 days: {day, entity, headline, action}
+    recent_sent: list[dict] = field(default_factory=list)
+    db_path: object = None       # trend_radar.db override (tests)
+    lessons: str = ""            # learn.lessons(): how past Desk picks turned out
+    news_lookup: object = None   # override for tests: (name, day, run_at) -> [items]  # Desk picks of the last 3 days: {day, entity, headline, action}
 
     @property
     def today(self) -> date:
         return (self.run_at + timedelta(hours=10)).date()
+
+
+NEWS_LOOKUPS = 12
 
 
 def run(inp: Inputs, desk) -> dict:
@@ -35,7 +41,8 @@ def run(inp: Inputs, desk) -> dict:
     from desk.judge import MAX_KEEP
 
     items = candidates.gather(inp.run_at, pages=inp.pages, people_cache=inp.people_cache,
-                              competitor_items=inp.competitor_items, people_spikes=inp.people_spikes)
+                              competitor_items=inp.competitor_items, people_spikes=inp.people_spikes,
+                              **({"db_path": inp.db_path} if inp.db_path else {}))
     resolver = candidates.Resolver(inp.pages, inp.people_cache)
     stories = candidates.cluster(items, resolver)
     by_id = {s["id"]: s for s in stories}
@@ -52,6 +59,22 @@ def run(inp: Inputs, desk) -> dict:
     kept = kept[:MAX_KEEP]
     log["kept"] = len(kept)
 
+    # A spike or a date with no news item: find out what happened (free, date-bounded).
+    from desk.competitors import news_for
+
+    looked = 0
+    for s in kept:
+        if looked >= NEWS_LOOKUPS:
+            break
+        if s["kind"] in ("person", "mfo_subject", "named") and not ({"news", "competitor", "news_search"} & set(s["sources"])):
+            name = (s.get("person") or {}).get("name") or s["entity"]
+            found = inp.news_lookup(name, inp.today, inp.run_at) if inp.news_lookup else news_for(name, inp.today, inp.run_at)
+            looked += 1
+            if found:
+                s["items"] += found
+                s["sources"] = sorted({i.get("source") for i in s["items"]})
+    log["news_lookups"] = looked
+
     keywords = enrich.keywords_for(kept)
     dem = enrich.fetch_demand(keywords, inp.openseo_client, inp.openseo_ledger)
     log["errors"] += dem["errors"]
@@ -59,7 +82,7 @@ def run(inp: Inputs, desk) -> dict:
     cands = [enrich.enrich(s, pages=inp.pages, metrics=dem["metrics"], gsc_rows=inp.gsc_rows, today=inp.today)
              for s in kept]
 
-    verdict = desk.judge(cands, inp.history, inp.today.strftime("%A %-d %B %Y"), inp.recent_sent) if cands else None
+    verdict = desk.judge(cands, inp.history, inp.today.strftime("%A %-d %B %Y"), inp.recent_sent, inp.lessons) if cands else None
     cand_by_id = {c["id"]: c for c in cands}
     picks = []
     if verdict and not verdict.nothing_today:

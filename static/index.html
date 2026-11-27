@@ -114,8 +114,13 @@
               <span id="pipeline-status" class="small-muted"></span>
             </div>
           </div>
+          <section id="desk-panel" class="hidden">
+            <h3 id="desk-summary">🗞 Opportunity Desk</h3>
+            <p id="desk-note" class="small-muted"></p>
+            <div id="desk-list" class="recommendations-list"></div>
+          </section>
           <div id="today-list" class="recommendations-list empty-state">No Claude news scan yet. The scan runs daily at 07:05.</div>
-          <details id="trending-panel" class="rejected-panel hidden" open>
+          <details id="trending-panel" class="rejected-panel hidden">
             <summary id="trending-summary">🔥 Trending now</summary>
             <div class="trend-tabs">
               <button id="trend-tab-mfo" class="tab-button active" onclick="setTrendTab('mfo')">For MFO</button>

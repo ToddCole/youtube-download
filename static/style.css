@@ -779,3 +779,6 @@ header {
   font-size: 13px;
   margin: 0 0 4px;
 }
+
+.brief-md { white-space: pre-wrap; font-size: 0.85rem; max-height: 28rem; overflow: auto; }
+#desk-panel { margin-bottom: 1.5rem; }

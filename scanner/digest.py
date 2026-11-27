@@ -394,7 +394,8 @@ def drop_messages(demand: dict | None, sent: list[dict]) -> list[dict]:
 
 def build_messages(scan: dict, scores: dict[int, dict], emerging: dict | None, now: datetime | None = None,
                    evergreen: list[dict] | None = None, sent: list[dict] | None = None,
-                   trending: dict | None = None, demand: dict | None = None) -> list[dict]:
+                   trending: dict | None = None, demand: dict | None = None,
+                   desk: dict | None = None) -> list[dict]:
     """Every notification for this scan. sent: sent_log.recent() -- items
     already sent in the last week are left out. A free scan (no paid Claude
     scan today) has no news picks and sends no "nothing new" note."""
@@ -415,8 +416,10 @@ def build_messages(scan: dict, scores: dict[int, dict], emerging: dict | None, n
             "message": _clip(scan.get("corpus_summary") or "No pick cleared the bar this scan.", 400),
             "priority": 2, "tags": ["zzz"], "actions": [],
         }]
-    # Demand first: the biggest search opportunities and any drops lead the digest.
-    messages = top_demand_message(demand, sent) + drop_messages(demand, sent) + messages
+    # The Opportunity Desk leads when it ran this morning (27 Nov 2026); then
+    # demand: the biggest search opportunities and any drops.
+    desk_msgs = desk_messages(desk, now)
+    messages = desk_msgs + top_demand_message(demand, sent) + drop_messages(demand, sent) + messages
     # Then: news picks, trending searches MFO already has a page for, Google
     # refreshes, fit food, rising searches, then trending topics without a page.
     trend = trending_messages(trending, sent)
@@ -424,12 +427,40 @@ def build_messages(scan: dict, scores: dict[int, dict], emerging: dict | None, n
     messages += [{**evergreen_message(idea, scan_id), "_item": evergreen_item(idea)} for idea in evergreen]
     messages += fit_food_messages(scan, scores, sent)
     messages += rising_messages(emerging, sent)
-    messages += [m for m in trend if not (m["_item"]["urls"] and m["_item"]["urls"][0].startswith(sent_log.MFO_PREFIX))]
+    if not desk_msgs:  # the Desk already judged these; without it, keep the topic matches
+        messages += [m for m in trend if not (m["_item"]["urls"] and m["_item"]["urls"][0].startswith(sent_log.MFO_PREFIX))]
     messages += big_in_australia_message(trending, sent)
     for m in messages:
         if not m.get("click"):
             m.pop("click", None)
     return messages
+
+
+def desk_messages(desk: dict | None, now: datetime) -> list[dict]:
+    """The Desk's header and picks, only if it ran for today's date."""
+    if not desk or desk.get("day") != now.strftime("%Y-%m-%d"):
+        return []
+    from desk import output as desk_output
+
+    msgs = []
+    for m in desk_output.digest_messages(desk):
+        rank = m.pop("desk_rank", None)
+        pick = (desk.get("picks") or [])[rank - 1] if rank else None
+        m["actions"] = vote_actions(desk.get("scan_id"), rank, (pick or {}).get("entity")) if pick else []
+        if pick:
+            m["_item"] = {"kind": "desk", "headline": pick.get("headline") or pick.get("entity"),
+                          "urls": [s["url"] for s in pick.get("sources") or []][:3]}
+        msgs.append(m)
+    return msgs
+
+
+def _load_desk():
+    try:
+        from desk import output as desk_output
+
+        return desk_output.load_latest()
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def vote_actions(scan_id, rank, name: str | None = None) -> list[dict]:
@@ -521,7 +552,8 @@ def send_digest(force: bool = False, dry_run: bool = False, db_path: Path = TREN
         conn.close()
     messages = build_messages(scan, load_scores(scan["_scan_id"], db_path), load_emerging(db_path),
                               evergreen=evergreen.load(scan["_scan_id"], db_path), sent=sent,
-                              trending=trending.load_recent(db_path=db_path), demand=_load_demand(db_path))
+                              trending=trending.load_recent(db_path=db_path), demand=_load_demand(db_path),
+                              desk=_load_desk())
     items = [m.pop("_item") for m in messages if "_item" in m]
     items += [it for m in messages if "_items" in m for it in m.pop("_items")]
     if not messages:
@@ -542,7 +574,14 @@ def send_digest(force: bool = False, dry_run: bool = False, db_path: Path = TREN
     if not pushing and not emailing:
         return "not sent (no NTFY_TOPIC or email configured)"
     sent = publish(messages) if pushing else 0
-    emailed = mailer.send(*build_email(messages, fit_food_comparison_text(scan))) if emailing else False
+    desk = _load_desk()
+    briefs = None
+    if desk_messages(desk, datetime.now()):
+        from desk import output as desk_output
+
+        briefs = "THE OPPORTUNITY DESK: FULL BRIEFS (paste into the writing session)\n\n" + desk_output.markdown(desk)
+    extra = "\n\n".join(x for x in (briefs, fit_food_comparison_text(scan)) if x) or None
+    emailed = mailer.send(*build_email(messages, extra)) if emailing else False
     if sent or emailed:
         # Even a partial send counts: re-sending would duplicate what arrived.
         _mark_sent(scan.get("_scan_id"))

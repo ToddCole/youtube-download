@@ -156,13 +156,15 @@ class Desk:
                                ledger=self.ledger)
 
     def judge(self, candidates: list[dict], history: list[dict], today: str,
-              recent_sent: list[dict] | None = None) -> Verdict:
+              recent_sent: list[dict] | None = None, lessons: str = "") -> Verdict:
         from trend_radar.claude_client import call_structured
 
         system = JUDGE_SYSTEM_HEAD + house_rules()
         user = (f"Today is {today} (Australian time).\n\n## The editor's recent picks and skips\n"
                 f"{history_block(history)}\n\n## Already sent to the editor by this desk (last 3 days)\n"
-                f"{sent_block(recent_sent or [])}\n\n## Candidates\n{json.dumps(candidates, ensure_ascii=False)}")
+                f"{sent_block(recent_sent or [])}\n\n"
+                + (f"## How this desk's past picks turned out\n{lessons}\n\n" if lessons else "")
+                + f"## Candidates\n{json.dumps(candidates, ensure_ascii=False)}")
         return call_structured(self._client(), model=JUDGE_MODEL, system=system, user_content=user,
                                output_format=Verdict, max_tokens=12000, usage=self.usage[JUDGE_MODEL],
                                ledger=self.ledger, effort=os.environ.get("MFO_DESK_EFFORT", "medium"))

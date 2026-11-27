@@ -807,6 +807,7 @@ function renderToday() {
     `;
     list.appendChild(card);
   });
+  renderDesk(todayBoard?.desk);
   renderFitFood(todayBoard?.fit_food);
   renderTrending(todayBoard?.trending);
   renderEvergreen(todayBoard?.evergreen, todayBoard?.evergreen_scan_id);
@@ -817,6 +818,47 @@ function renderToday() {
     watchEl.classList.toggle("hidden", !watch.length);
     document.getElementById("today-watchlist-items").innerHTML = watch.map((w) => `<li>${escapeHtml(w)}</li>`).join("");
   }
+}
+
+function renderDesk(desk) {
+  const panel = document.getElementById("desk-panel");
+  if (!panel) return;
+  panel.classList.toggle("hidden", !desk);
+  if (!desk) return;
+  const picks = desk.picks || [];
+  document.getElementById("desk-summary").textContent =
+    `🗞 Opportunity Desk · ${desk.day}` + (picks.length ? ` · ${picks.length} pick${picks.length > 1 ? "s" : ""}` : " · nothing worth writing today");
+  document.getElementById("desk-note").textContent = `${desk.note || ""} (US$${Number(desk.cost_usd || 0).toFixed(3)})`;
+  const list = document.getElementById("desk-list");
+  list.replaceChildren();
+  picks.forEach((p, i) => {
+    const action = p.action === "NEW PAGE" ? "NEW PAGE" : `${p.action} ${p.update_slug || ""}`;
+    const searches = (p.searches || []).slice(0, 4).map((q) =>
+      `<li>${escapeHtml(q.query)}: AU ${fmtNum(q.au)} · US ${fmtNum(q.us)}${q.kd != null ? ` · KD ${q.kd}` : ""} · <span class="small-muted">${escapeHtml(q.mfo)}${q.mfo_page ? ` ${escapeHtml(q.mfo_page)}` : ""}</span></li>`).join("");
+    const card = document.createElement("article");
+    card.className = "recommendation-card";
+    card.innerHTML = `
+      <div class="lead-meta-row">
+        <span class="source-pill">#${i + 1}</span>
+        <span class="seo-pill seo-${p.action === "NEW PAGE" ? "write_now" : "update_existing"}">${escapeHtml(action)}</span>
+        <span class="rating-pill rating-${confidenceRating(p.confidence)}">${escapeHtml(p.confidence)} confidence</span>
+        <span>Deadline: ${escapeHtml(p.deadline)}</span>
+      </div>
+      <h3>${escapeHtml(p.headline)}</h3>
+      <dl class="recommendation-grid">
+        <div><dt>Why now</dt><dd>${escapeHtml(p.why_now)}</dd></div>
+        <div><dt>Angle</dt><dd>${escapeHtml(p.angle)}</dd></div>
+        ${p.gap ? `<div><dt>Gap on the page</dt><dd>${escapeHtml(p.gap)}</dd></div>` : ""}
+        <div><dt>Search</dt><dd><ul>${searches}</ul></dd></div>
+      </dl>
+      <details><summary>Full brief</summary><pre class="brief-md">${escapeHtml(p.brief_md || "")}</pre></details>
+      <div class="lead-actions">
+        <button class="btn btn-secondary" data-brief="${i}">Copy brief</button>
+        ${voteButtons(desk.scan_id, p.rank || i + 1, p.vote)}
+      </div>`;
+    card.querySelector("[data-brief]").addEventListener("click", () => navigator.clipboard.writeText(p.brief_md || ""));
+    list.appendChild(card);
+  });
 }
 
 function fmtNum(value) {

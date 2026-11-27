@@ -1892,7 +1892,14 @@ def get_today_board():
     import trending
 
     evergreen_scan_id, evergreen = _evergreen_board(votes)
+    from desk import output as desk_output
+
+    desk = desk_output.load_latest()
+    if desk:
+        for pick in desk.get("picks") or []:
+            pick["vote"] = votes.get((desk.get("scan_id"), pick.get("rank")))
     return {
+        "desk": desk,
         "trend_scan": meta,
         "trend_leads": leads,
         "paid_scan_on": os.environ.get("MFO_CLAUDE_SCAN") == "1",

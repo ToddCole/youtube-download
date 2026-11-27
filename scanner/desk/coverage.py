@@ -97,7 +97,10 @@ def check(query: str, page: dict) -> dict:
     out = {"page": page.get("url"), "query": query, "modifier": mod}
     title = (page.get("title") or "").lower()
     if all(w in words(slug) for w in qwords) or (mod and re.search(rf"\b{re.escape(mod)}\b", slug)) \
-            or (mod and not EVENT.search(mod) and re.search(rf"\b{re.escape(mod)}\b", title)):
+            or (mod and (not EVENT.search(mod) or set(words(slug)) <= set(qwords))
+                and re.search(rf"\b{re.escape(mod)}\b", title)):
+        # An event in the title counts only on a page built for this entity alone
+        # (/war-machine-2/ "release date, cast"), not on another subject's page.
         # An event ("season 2") must be in the slug: /physical-asia-winner/ had
         # "Season 2?" in its title and still lost the search once news broke.
         return {**out, "status": "primary", "evidence": f"slug /{page.get('slug')}/"}

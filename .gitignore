@@ -19,3 +19,6 @@ scanner/claude_spend.json
 scanner/openseo_credits.json
 scanner/digest_state.json
 scanner/open_stories.json
+scanner/desk_pages.json
+scanner/desk_people.json
+scanner/desk_state/

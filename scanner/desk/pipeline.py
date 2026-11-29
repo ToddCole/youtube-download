@@ -35,7 +35,7 @@ class Inputs:
 
 
 NEWS_LOOKUPS = 12
-TURF = {"wikipedia", "people_watch", "calendar", "gsc_rising", "netflix"}
+TURF = {"wikipedia", "people_watch", "calendar", "gsc_rising", "evergreen", "netflix"}
 TURF_MAX = 12
 
 
@@ -64,7 +64,7 @@ def run(inp: Inputs, desk) -> dict:
     # spiking on Wikipedia, a calendar hook, a GSC rising search, the Netflix chart.
     kept_ids = {s["id"] for s in kept}
     turf = [s for s in stories if s["id"] not in kept_ids and s["entity"] not in inp.exclude
-            and TURF & set(s["sources"]) and (s["kind"] in ("person", "mfo_subject") or "calendar" in s["sources"])]
+            and TURF & set(s["sources"]) and (s["kind"] in ("person", "mfo_subject") or {"calendar", "evergreen"} & set(s["sources"]))]
     for s in sorted(turf, key=lambda s: -s["signal"])[:TURF_MAX]:
         name = s["entity"]
         s.update(queries=[name, f"{name} age", f"{name} workout"] if s["kind"] == "person" else [name],

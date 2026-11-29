@@ -225,5 +225,68 @@ class BacktestScoreTests(unittest.TestCase):
         self.assertEqual(r["recall"], 1.0)
 
 
+class EvergreenFeedTests(unittest.TestCase):
+    def test_stored_refreshes_become_candidates(self):
+        import sqlite3
+        import tempfile
+
+        import evergreen
+
+        run_at = datetime(2026, 11, 29, 21, 5, tzinfo=timezone.utc)  # 07:05 AEST 30 Nov
+        idea = {"kind": "refresh", "key": "k", "url": "https://mensfitnessonline.com.au/elisa-fuliano/",
+                "title": "Elisa Fuliano", "queries": [{"query": "elisa fuliano", "position": 9.6, "impressions": 1300}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "t.db"
+            conn = sqlite3.connect(db)
+            evergreen.ensure_tables(conn)
+            conn.execute("INSERT INTO evergreen_ideas (scan_id, rank, kind, idea_key, created_at, idea_json) VALUES (?,?,?,?,?,?)",
+                         (evergreen.free_scan(date(2026, 11, 30))["_scan_id"], 101, "refresh", "k", "x", json.dumps(idea)))
+            conn.commit()
+            conn.close()
+            items = candidates.evergreen_items(run_at, db)
+        self.assertEqual(len(items), 1)
+        self.assertEqual((items[0]["source"], items[0]["term"]), ("evergreen", "elisa fuliano"))
+        self.assertIn("#9.6", items[0]["traffic"])
+
+
+class DigestDeskDayTests(unittest.TestCase):
+    NOW = datetime(2026, 11, 30, 7, 9)
+
+    def _build(self, desk):
+        import digest
+
+        trending = {"rows": []}
+        evergreen_ideas = [{"kind": "refresh", "url": "https://mensfitnessonline.com.au/elisa-fuliano/", "title": "Elisa",
+                            "queries": [{"query": "elisa fuliano", "position": 9.6, "impressions": 1300}], "rank": 101},
+                           {"kind": "refresh", "url": "https://mensfitnessonline.com.au/tom-holland-height/", "title": "Holland",
+                            "queries": [{"query": "tom holland height", "position": 8, "impressions": 900}], "rank": 102}]
+        return digest.build_messages({"_free": True, "_scan_id": 920261130, "candidates": []}, {}, None, now=self.NOW,
+                                     evergreen=evergreen_ideas, sent=[], trending=trending, demand=None, desk=desk)
+
+    def test_desk_day_is_picks_plus_one_short_list(self):
+        desk = {"day": "2026-11-30", "scan_id": 820261130, "nothing_today": False, "note": "Quiet day.",
+                "picks": [{"rank": 1, "action": "UPDATE", "update_slug": "/tom-holland-height/", "entity": "tom holland",
+                           "headline": "Tom Holland's workout", "why_now": "x", "confidence": "medium",
+                           "deadline": "today", "sources": [], "searches": []}]}
+        msgs = self._build(desk)
+        titles = [m["title"] for m in msgs]
+        self.assertFalse(any(t.startswith("🌲 Evergreen") for t in titles))
+        near = [m for m in msgs if m["title"].startswith("🌲 Pages close")]
+        self.assertEqual(len(near), 1)
+        self.assertIn("/elisa-fuliano/", near[0]["message"])
+        self.assertNotIn("/tom-holland-height/", near[0]["message"])  # the Desk already picked it
+
+    def test_warning_when_switched_on_but_no_picks(self):
+        import os
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {"MFO_DESK": "1"}):
+            msgs = self._build({"day": "2026-11-29", "picks": []})
+        self.assertTrue(msgs[0]["title"].startswith("⚠️ The Opportunity Desk didn't run"))
+        with mock.patch.dict(os.environ, {"MFO_DESK": ""}):
+            msgs = self._build(None)
+        self.assertFalse(any("didn't run" in m["title"] for m in msgs))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -416,24 +416,71 @@ def build_messages(scan: dict, scores: dict[int, dict], emerging: dict | None, n
             "message": _clip(scan.get("corpus_summary") or "No pick cleared the bar this scan.", 400),
             "priority": 2, "tags": ["zzz"], "actions": [],
         }]
-    # The Opportunity Desk leads when it ran this morning (27 Nov 2026); then
-    # demand: the biggest search opportunities and any drops.
+    # The Opportunity Desk leads when it ran this morning (27 Nov 2026). It has
+    # already judged the trending, demand and evergreen items, so on Desk days
+    # the email is: picks, page drops, one short list of pages near page one,
+    # and "Everywhere in Australia" (30 Nov 2026).
     desk_msgs = desk_messages(desk, now)
-    messages = desk_msgs + top_demand_message(demand, sent) + drop_messages(demand, sent) + messages
-    # Then: news picks, trending searches MFO already has a page for, Google
-    # refreshes, fit food, rising searches, then trending topics without a page.
-    trend = trending_messages(trending, sent)
-    messages += [m for m in trend if m["_item"]["urls"] and m["_item"]["urls"][0].startswith(sent_log.MFO_PREFIX)]
-    messages += [{**evergreen_message(idea, scan_id), "_item": evergreen_item(idea)} for idea in evergreen]
-    messages += fit_food_messages(scan, scores, sent)
-    messages += rising_messages(emerging, sent)
-    if not desk_msgs:  # the Desk already judged these; without it, keep the topic matches
+    if desk_msgs:
+        taken = {"/" + (p.get("update_slug") or "").strip("/") + "/" for p in (desk or {}).get("picks") or []}
+        messages = desk_msgs + drop_messages(demand, sent) + messages
+        messages += near_page_one_message(evergreen, rising_messages(emerging, sent), taken)
+        messages += fit_food_messages(scan, scores, sent)
+        messages += big_in_australia_message(trending, sent)
+    else:
+        messages = top_demand_message(demand, sent) + drop_messages(demand, sent) + messages
+        # Then: news picks, trending searches MFO already has a page for, Google
+        # refreshes, fit food, rising searches, then trending topics without a page.
+        trend = trending_messages(trending, sent)
+        messages += [m for m in trend if m["_item"]["urls"] and m["_item"]["urls"][0].startswith(sent_log.MFO_PREFIX)]
+        messages += [{**evergreen_message(idea, scan_id), "_item": evergreen_item(idea)} for idea in evergreen]
+        messages += fit_food_messages(scan, scores, sent)
+        messages += rising_messages(emerging, sent)
         messages += [m for m in trend if not (m["_item"]["urls"] and m["_item"]["urls"][0].startswith(sent_log.MFO_PREFIX))]
-    messages += big_in_australia_message(trending, sent)
+        messages += big_in_australia_message(trending, sent)
+        if desk_expected():
+            messages = [desk_missing_message()] + messages
     for m in messages:
         if not m.get("click"):
             m.pop("click", None)
     return messages
+
+
+def desk_expected() -> bool:
+    import os
+
+    return os.environ.get("MFO_DESK") == "1"
+
+
+def desk_missing_message() -> dict:
+    """The Desk is switched on but made no picks this morning: say so at the top."""
+    return {"title": "⚠️ The Opportunity Desk didn't run this morning",
+            "message": "This is the old list. Ask Claude to check the desk step in logs/cycle.out.log.",
+            "priority": 3, "tags": ["warning"], "actions": [], "_desk_warning": True}
+
+
+def near_page_one_message(evergreen: list[dict], rising: list[dict], taken: set[str]) -> list[dict]:
+    """One quiet message: MFO pages close to page one, or gaining new searches,
+    that the Desk didn't pick. One line each."""
+    lines, items = [], []
+    for idea in evergreen or []:
+        path = (idea.get("url") or "").replace(sent_log.MFO_PREFIX, "")
+        if idea.get("kind") != "refresh" or path in taken or not idea.get("queries"):
+            continue
+        q = idea["queries"][0]
+        lines.append(f"• {path}: #{q['position']:g} for '{q['query']}' ({_k(q['impressions'])} impressions, 28 days)")
+        items.append(evergreen_item(idea))
+    for m in rising:
+        path = m["title"].replace("📈 Rising in Google: ", "")
+        if path in taken:
+            continue
+        lines.append(f"• {path}: rising, {m['message'].split(chr(10))[0]}")
+        items.append(m["_item"])
+    if not lines:
+        return []
+    return [{"title": "🌲 Pages close to page one (not picked today)",
+             "message": "\n".join(lines[:8]) + "\nA quick refresh can lift them.",
+             "priority": 2, "tags": ["evergreen_tree"], "actions": [], "_items": items[:8]}]
 
 
 def desk_messages(desk: dict | None, now: datetime) -> list[dict]:

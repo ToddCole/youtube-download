@@ -106,6 +106,7 @@ Use only facts in the data. Never invent numbers, dates or URLs. If a key fact i
 Coverage statuses: primary = an MFO page is built for that search; answered = the page text already answers it; mentioned = only mentioned in passing; gap = the page is about the subject but doesn't answer this; none = no MFO page.
 A search already answered (primary or answered) is not a pick unless something new happened that the page doesn't say yet.
 Some candidates carry "serp": a summary of Google's page one in Australia for their best search. weak = few Australian results and many social, forum or old pages, so MFO can win it.
+A signal from "evergreen" means an MFO page already sits at #5-20 on Google for that search: an UPDATE can lift it onto page one. It has no news peg, so on a busy day news wins; on a quiet day one evergreen refresh is a good pick. Name what to add.
 Don't repeat a story already sent in the last 3 days unless something new happened since; say what is new.
 Write in plain English: short sentences, no jargon.
 

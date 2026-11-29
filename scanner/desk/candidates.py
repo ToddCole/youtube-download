@@ -97,6 +97,27 @@ def rising_items(run_at: datetime, db_path: Path = TREND_DB) -> list[dict]:
              "mfo_page": {"url": r["page"]} if r.get("page") else None, "gsc": r} for r in json.loads(row[0])]
 
 
+def evergreen_items(run_at: datetime, db_path: Path = TREND_DB) -> list[dict]:
+    """MFO pages sitting at #5-20 on Google (evergreen.py stores them in the
+    seo_free step, before the Desk runs). A refresh is a quiet-day pick."""
+    import evergreen
+
+    day = (run_at + timedelta(hours=10)).date()
+    try:
+        ideas = evergreen.load(evergreen.free_scan(day)["_scan_id"], db_path)
+    except sqlite3.OperationalError:
+        ideas = []
+    out = []
+    for i in ideas:
+        if i.get("kind") != "refresh" or not i.get("queries"):
+            continue
+        q = i["queries"][0]
+        out.append({"source": "evergreen", "term": q["query"], "url": i.get("url"),
+                    "traffic": f"MFO ranks #{q['position']:g} on Google for it ({q['impressions']} impressions in 28 days)",
+                    "mfo_page": {"url": i.get("url")}, "headline": i.get("title")})
+    return out
+
+
 def feed_items(run_at: datetime, hours: int = FEED_HOURS, db_path: Path = TREND_DB) -> list[dict]:
     """Every headline the collector stored in the last `hours`: MFO's beats
     (Google News searches), fitness and health RSS, research feeds, creator
@@ -130,7 +151,7 @@ def gather(run_at: datetime, *, pages: list[dict], people_cache: dict, competito
     from desk import calendar
 
     local_day = (run_at + timedelta(hours=10)).date()  # AEST morning
-    items = trending_items(run_at, db_path=db_path) + rising_items(run_at, db_path) + feed_items(run_at, db_path=db_path)
+    items = trending_items(run_at, db_path=db_path) + rising_items(run_at, db_path) + feed_items(run_at, db_path=db_path) + evergreen_items(run_at, db_path)
     items += calendar.hooks(pages, people_cache, local_day)
     items += people_spikes or []
     items += competitor_items or []
@@ -193,7 +214,7 @@ class Resolver:
             kind = "person" if re.search(r"\b(born|player|athlete|actor|actress|footballer|boxer|fighter|singer|"
                                          r"runner|swimmer|cricketer|politician|presenter|bodybuilder)\b", desc) else "topic"
             return norm(name), kind, None
-        if item.get("source") in ("google", "gsc_rising"):
+        if item.get("source") in ("google", "gsc_rising", "evergreen"):
             from demand import head
 
             return head(item.get("term") or ""), "query", None
@@ -265,7 +286,7 @@ def _signal(story: dict) -> float:
         score += 25
     if "people_watch" in srcs or story.get("person"):
         score += 15
-    if "gsc_rising" in srcs:
+    if "gsc_rising" in srcs or "evergreen" in srcs:
         score += 10
     if srcs == ["feed"] and len(story["items"]) == 1:
         score -= 5  # one headline in one feed: the weakest signal there is

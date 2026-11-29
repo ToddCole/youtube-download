@@ -1,13 +1,18 @@
 # Handover: MFO Editorial Desk scanner
 
-Last updated 27 Nov 2026. Branch: `feature/opportunity-desk` (from `feature/mfo-trend-radar-claude`).
+Last updated 30 Nov 2026. Branch: `feature/opportunity-desk` (from `feature/mfo-trend-radar-claude`).
 
 ## New 27 Nov: the Opportunity Desk (`desk/`)
 
 The board matched items to MFO topics and sent whatever matched. On 27 Nov it sent 23 items and 1 was worth writing.
 The Desk judges instead. Every morning it gives up to five picks, each a brief ready to paste into the writing session, or "nothing worth writing today".
 
-**Status: built and backtested, paid runs OFF until Todd says go.**
+**Status: ON from 30 Nov 2026** (`MFO_DESK=1` set; first automatic run 1 Dec 07:05). Check the 1 Dec email leads with Desk picks.
+
+30 Nov changes:
+- Evergreen refreshes (MFO pages at #5-20 on Google, stored by `seo_free` before the Desk runs) are now Desk candidates (`candidates.evergreen_items`, on the turf list).
+- On Desk days the email is: Desk picks, page drops, one "Pages close to page one" list (evergreen + rising, minus pages the Desk picked), fit food, Everywhere in Australia. Top-by-demand and trending topic matches are left out (`digest.build_messages`).
+- If `MFO_DESK=1` but there are no picks dated today, the email opens with a warning (the switch sat in the wrong `.env` on 29-30 Nov and nothing flagged it).
 - Set `MFO_DESK=1` in `apps/youtube-download/.env` (one level above scanner/, not scanner/.env) and the 07:05 cycle runs `python3 -m desk` before the digest.
 - Cap: `MFO_DESK_DAILY_CAP_USD` (default US$1). It has its own variable because `MFO_CLAUDE_DAILY_CAP_USD` is still 8 in `.env` for the old paid scan.
 - Spend goes to the shared ledger `claude_spend.json`.
@@ -121,7 +126,7 @@ Google". Tests: `test_demand.py` replays 20 Nov.
 
 ## Where it stands
 
-236 tests pass (27 Nov): from `scanner/`, run `python3 -m pytest -q`.
+239 tests pass (27 Nov): from `scanner/`, run `python3 -m pytest -q`.
 
 Pipeline: learn -> collect -> Claude scan -> SEO -> digest (phone via ntfy
 and email). launchd runs `com.mfo.editorial-cycle` every 3 hours at :05.

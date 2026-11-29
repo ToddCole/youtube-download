@@ -8,7 +8,7 @@ The board matched items to MFO topics and sent whatever matched. On 27 Nov it se
 The Desk judges instead. Every morning it gives up to five picks, each a brief ready to paste into the writing session, or "nothing worth writing today".
 
 **Status: built and backtested, paid runs OFF until Todd says go.**
-- Set `MFO_DESK=1` in `.env` and the 07:05 cycle runs `python3 -m desk` before the digest.
+- Set `MFO_DESK=1` in `apps/youtube-download/.env` (one level above scanner/, not scanner/.env) and the 07:05 cycle runs `python3 -m desk` before the digest.
 - Cap: `MFO_DESK_DAILY_CAP_USD` (default US$1). It has its own variable because `MFO_CLAUDE_DAILY_CAP_USD` is still 8 in `.env` for the old paid scan.
 - Spend goes to the shared ledger `claude_spend.json`.
 - Run by hand: `python3 -m desk --dry-run` (prints the briefs, writes nothing).

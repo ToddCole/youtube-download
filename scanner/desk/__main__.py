@@ -1,6 +1,6 @@
 """Daily Desk run:  python3 -m desk [--dry-run]
 
-Runs at the 07:05 cycle (run_cycle.py) when MFO_DESK=1 is set in .env, before
+Runs at the 07:05 cycle (run_cycle.py) when MFO_DESK=1 is set in ../.env (apps/youtube-download/.env), before
 the digest, so the digest opens with the picks. --dry-run builds everything
 and prints the briefs, but writes no report and logs no picks (the Claude
 calls still run and still count against the cap).

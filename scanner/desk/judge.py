@@ -108,6 +108,10 @@ A search already answered (primary or answered) is not a pick unless something n
 Some candidates carry "serp": a summary of Google's page one in Australia for their best search. weak = few Australian results and many social, forum or old pages, so MFO can win it.
 A signal from "evergreen" means an MFO page already sits at #5-20 on Google for that search: an UPDATE can lift it onto page one. It has no news peg, so on a busy day news wins; on a quiet day one evergreen refresh is a good pick. Name what to add.
 Don't repeat a story already sent in the last 3 days unless something new happened since; say what is new.
+One news event, one pick: when two candidates come from the same report (say, an athlete pulling out of an event and that event's line-up), make one pick and put the second page in the gap or facts_to_confirm.
+An UPDATE's gap must match the coverage data for the page you name. If that page's searches show primary or answered, say what is new since the page was written, not that the page lacks it.
+Send an UPDATE only to a page whose subject is the story. A page on another topic that mentions the person is not a home for their news: make it a NEW PAGE or turn it down.
+The note must describe the picks you actually made. Don't credit a pick with a hook (an Australian angle, a deadline) that it doesn't have.
 Write in plain English: short sentences, no jargon.
 
 """

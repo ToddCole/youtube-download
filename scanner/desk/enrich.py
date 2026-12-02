@@ -2,8 +2,10 @@
 freshness and the person's facts. The output is what Sonnet judges.
 
 Demand uses OpenSEO through seo_opportunity.py (7-day cache, shared daily
-credit cap). At most MAX_KEYWORDS new keywords a day; stories are served
-in signal order, so the strongest always get numbers.
+credit cap). At most MAX_KEYWORDS new (uncached) keywords a run. Keywords
+are served in rounds: every story's most likely search first, then each
+story's next one, so the budget can't all go to the first ten stories.
+On 3 Dec it did: four of five picks went out with no numbers at all.
 """
 
 from __future__ import annotations
@@ -18,29 +20,43 @@ MAX_KEYWORDS = 40
 US_WEIGHT = 0.25
 
 
-def keywords_for(stories: list[dict], limit: int = MAX_KEYWORDS) -> list[str]:
+def keywords_for(stories: list[dict], limit: int | None = None) -> list[str]:
+    """Every story's searches, in rounds: first search of each story, then the
+    second of each, and so on (at most four per story). fetch_demand applies
+    the budget to the ones not already cached."""
     from demand import norm
 
-    out: list[str] = []
+    per_story = []
     for s in stories:
-        for q in [s["entity"]] + list(s.get("queries") or [])[:3]:
+        qs = []
+        for q in list(s.get("queries") or [])[:1] + [s["entity"]] + list(s.get("queries") or [])[1:3]:
             k = norm(q)
-            if k and len(k) <= 80 and k not in out:
-                out.append(k)
-    return out[:limit]
+            if k and len(k) <= 80 and k not in qs:
+                qs.append(k)
+        per_story.append(qs)
+    out: list[str] = []
+    for r in range(max((len(q) for q in per_story), default=0)):
+        for qs in per_story:
+            if r < len(qs) and qs[r] not in out:
+                out.append(qs[r])
+    return out[:limit] if limit else out
 
 
-def fetch_demand(keywords: list[str], client, ledger, db_path: Path = TREND_DB) -> dict:
-    """{(keyword, 'AU'|'US'): metrics} from cache, fetching what's missing."""
+def fetch_demand(keywords: list[str], client, ledger, db_path: Path = TREND_DB,
+                 max_new: int = MAX_KEYWORDS) -> dict:
+    """{(keyword, 'AU'|'US'): metrics} from cache, fetching up to max_new
+    missing keywords (in the order given)."""
     from seo_opportunity import CreditCapReached, cached_metrics, ensure_tables, fetch_metrics
 
     conn = sqlite3.connect(db_path)
     ensure_tables(conn)
     errors = []
     if client is not None:
+        missing = [k for k in keywords if any(cached_metrics(conn, k, loc) is False for loc in ("AU", "US"))]
+        fetch = missing[:max_new]
         for loc in ("AU", "US"):
             try:
-                fetch_metrics(conn, client, ledger, keywords, loc)
+                fetch_metrics(conn, client, ledger, fetch, loc)
             except CreditCapReached as exc:
                 errors.append(str(exc))
                 break
@@ -72,11 +88,15 @@ def _gsc_for(query: str, gsc_rows: list[dict]) -> dict | None:
             "clicks_28d": best.get("clicks"), "page": (best.get("keys") or [None, None])[1]}
 
 
-def enrich(story: dict, *, pages: list[dict], metrics: dict, gsc_rows: list[dict], today: date) -> dict:
-    """The compact candidate the judge sees."""
+def enrich(story: dict, *, pages: list[dict], metrics: dict, gsc_rows: list[dict], today: date,
+           page_slug: str | None = None) -> dict:
+    """The compact candidate the judge sees. With page_slug (the page an
+    UPDATE pick names), coverage is checked against that page."""
     from demand import norm, potential_clicks
     from desk import coverage
     from desk.people import age_on
+
+    target = next((p for p in pages if page_slug and (p.get("slug") or "").strip("/") == page_slug.strip("/")), None)
 
     queries = []
     for q in [story["entity"]] + list(story.get("queries") or [])[:3]:
@@ -86,7 +106,17 @@ def enrich(story: dict, *, pages: list[dict], metrics: dict, gsc_rows: list[dict
         au = (metrics.get((k, "AU")) or {}).get("search_volume")
         us = (metrics.get((k, "US")) or {}).get("search_volume")
         kd = (metrics.get((k, "AU")) or {}).get("keyword_difficulty")
-        cov = coverage.coverage(k, pages, story["entity"] if story["kind"] in ("person", "mfo_subject") else None)
+        if target:
+            cov = coverage.check(k, target)
+        else:
+            cov = coverage.coverage(k, pages, story["entity"] if story["kind"] in ("person", "mfo_subject") else None)
+            if story["kind"] in ("person", "mfo_subject") and not coverage.is_answered(cov):
+                # "2027 arnold classic lineup" on a Hadi Choopan story belongs to
+                # /arnold-classic-2027/, not /hadi-choopan/.
+                own = coverage.coverage(k, pages)
+                if own.get("page") and own["page"] != cov.get("page") and not coverage.pages_for(story["entity"], [
+                        p for p in pages if p.get("url") == own["page"]]):
+                    cov = own
         queries.append({"query": k, "au": au, "us": us, "kd": kd,
                         "potential_clicks": potential_clicks(au or 0, us or 0, kd) if (au or us) else None,
                         "mfo": cov["status"], "mfo_page": (cov.get("page") or "").replace("https://mensfitnessonline.com.au", "") or None,

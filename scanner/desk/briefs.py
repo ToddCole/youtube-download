@@ -83,7 +83,8 @@ def build(pick: dict, story: dict, cand: dict | None, pages: list[dict], today: 
     sources = []
     for i in story["items"]:
         if i.get("url") and i["url"] not in [s["url"] for s in sources]:
-            sources.append({"label": i.get("outlet") or i.get("source"), "text": (i.get("term") or "")[:100], "url": i["url"]})
+            label = i.get("outlet") or {"news": "Google News", "news_search": "Google News"}.get(i.get("source"), i.get("source"))
+            sources.append({"label": label, "text": (i.get("term") or "")[:100], "url": i["url"]})
     page = pick.get("update_slug")
     name = person.get("name") or story["entity"].title()
     images = []
@@ -91,9 +92,12 @@ def build(pick: dict, story: dict, cand: dict | None, pages: list[dict], today: 
         images.append({"what": f"{name} on Wikimedia Commons (check the licence)", "url": person["commons_image"]})
     images += [{"what": "Wikimedia Commons search", "url": f"https://commons.wikimedia.org/w/index.php?search={quote_plus(name)}&title=Special:MediaSearch&type=image"},
                {"what": "Shutterstock search (OK for commercial use)", "url": f"https://www.shutterstock.com/search/{quote_plus(name)}"}]
-    if p.get("kind") == "event" or story["kind"] == "mfo_subject":
+    if p.get("kind") == "event" or (cand.get("kind") or story["kind"]) == "event":
         images.append({"what": "the organiser's own event photos (credit and link)", "url": None})
-    return {**pick, "entity": story["entity"], "kind": cand.get("kind") or story["kind"], "person": person or None,
+    facts = list(pick.get("facts_to_confirm") or [])
+    if page and not any((pg.get("slug") or "").strip("/") == page.strip("/") for pg in pages):
+        facts.insert(0, f"MFO has no page at {page}: find the right one before updating")
+    return {**pick, "facts_to_confirm": facts, "entity": story["entity"], "kind": cand.get("kind") or story["kind"], "person": person or None,
             "searches": cand.get("searches") or [], "sources": sources[:6],
             "internal_links": internal_links(story["entity"], pick.get("headline") or "", pages,
                                              f"{SITE}{page}" if page else None),

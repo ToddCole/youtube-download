@@ -115,12 +115,40 @@ def run(inp: Inputs, desk) -> dict:
     cand_by_id = {c["id"]: c for c in cands}
     picks = []
     if verdict and not verdict.nothing_today:
-        for p in sorted(verdict.picks, key=lambda p: p.rank)[:5]:
-            if p.id in by_id:
-                picks.append(briefs.build(p.model_dump(), by_id[p.id], cand_by_id.get(p.id), inp.pages, inp.today))
+        chosen = [p for p in sorted(verdict.picks, key=lambda p: p.rank)[:5] if p.id in by_id]
+        _top_up(chosen, by_id, cand_by_id, inp, log)
+        for p in chosen:
+            picks.append(briefs.build(p.model_dump(), by_id[p.id], cand_by_id.get(p.id), inp.pages, inp.today))
     return {"run_at": inp.run_at.strftime("%Y-%m-%dT%H:%M:%SZ"), "day": inp.today.isoformat(),
             "nothing_today": bool(verdict and verdict.nothing_today) or (verdict is not None and not picks),
             "note": verdict.note if verdict else "No candidates today.",
             "picks": picks, "rejected": [r.model_dump() for r in (verdict.rejected if verdict else [])],
             "candidates": cands, "log": log, "cost_usd": desk.cost(),
             "usage": {m: u.as_dict() for m, u in desk.usage.items()}}
+
+
+TOP_UP_KEYWORDS = 12
+
+
+def _top_up(chosen, by_id, cand_by_id, inp, log) -> None:
+    """The brief shows the searches the judge chose to target, so make sure
+    those carry numbers and are checked against the page being updated
+    (on 3 Dec the Arnold Classic pick was checked against /hadi-choopan/)."""
+    from desk import enrich
+
+    for p in chosen:
+        s = by_id[p.id]
+        targets = [q for q in p.target_queries if q]
+        s["queries"] = list(dict.fromkeys(targets + list(s.get("queries") or [])))[:3]
+    keywords = enrich.keywords_for([by_id[p.id] for p in chosen])
+    dem = enrich.fetch_demand(keywords, inp.openseo_client, inp.openseo_ledger, max_new=TOP_UP_KEYWORDS,
+                              **({"db_path": inp.db_path} if inp.db_path else {}))
+    log["errors"] += dem["errors"]
+    log["top_up_keywords"] = len(keywords)
+    for p in chosen:
+        old = cand_by_id.get(p.id) or {}
+        fresh = enrich.enrich(by_id[p.id], pages=inp.pages, metrics=dem["metrics"], gsc_rows=inp.gsc_rows,
+                              today=inp.today, page_slug=p.update_slug)
+        if old.get("serp"):
+            fresh["serp"] = old["serp"]
+        cand_by_id[p.id] = fresh

@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from desk import briefs, calendar, candidates, competitors, coverage, judge, learn, output, people, pipeline  # noqa: E402
+from desk import briefs, calendar, candidates, competitors, coverage, enrich, judge, learn, output, people, pipeline  # noqa: E402
 
 SITE = "https://mensfitnessonline.com.au"
 SULEK = {"url": f"{SITE}/sam-sulek-diet-workout/", "slug": "sam-sulek-diet-workout", "date": "2026-10-01T00:00",
@@ -47,6 +47,49 @@ class CoverageTests(unittest.TestCase):
 
     def test_entity_words_keep_name_numbers(self):
         self.assertEqual(coverage.entity_words("physical 100 season 3"), ["physical", "100"])
+
+
+class Dec3Tests(unittest.TestCase):
+    """3 Dec 2026: four of five picks had no demand numbers, an Arnold Classic
+    search was checked against /hadi-choopan/, and /wing-chun/ "answered" a
+    35-minute workout it never mentions."""
+    WING = {"url": f"{SITE}/wing-chun/", "slug": "wing-chun", "date": "2026-11-01T00:00",
+            "title": "Wing Chun: Robert Downey Jr's kung fu, and does it work?", "headings": ["A 20-minute session"],
+            "text": "Robert Downey Jr has trained Wing Chun since 2003, training three to five days a week."}
+    ARNOLD = {"url": f"{SITE}/arnold-classic-2027/", "slug": "arnold-classic-2027", "date": "2026-11-30T00:00",
+              "title": "Arnold Classic 2027: dates, line-up, prize and how to watch",
+              "headings": ["Who is competing at the 2027 Arnold Classic?"], "text": "Nick Walker will be there."}
+    CHOOPAN = {"url": f"{SITE}/hadi-choopan/", "slug": "hadi-choopan", "date": "2026-10-01T00:00",
+               "title": "Hadi Choopan", "headings": [], "text": "Hadi Choopan, 39, won the 2024 Arnold."}
+
+    def test_specific_detail_must_be_on_the_page(self):
+        self.assertEqual(coverage.check("robert downey jr 35 minute workout", self.WING)["status"], "gap")
+        self.assertEqual(coverage.check("robert downey jr workout routine", self.WING)["status"], "answered")
+
+    def test_keyword_budget_reaches_every_story(self):
+        stories = [{"entity": f"person {i}", "queries": [f"person {i} age", f"person {i} workout", f"person {i} diet"]}
+                   for i in range(20)]
+        first_round = enrich.keywords_for(stories)[:20]
+        self.assertEqual(first_round, [f"person {i} age" for i in range(20)])
+
+    def test_query_finds_its_own_page(self):
+        story = {"id": "S1", "entity": "hadi choopan", "kind": "person", "queries": ["2027 arnold classic lineup"],
+                 "items": [], "sources": ["news"]}
+        c = enrich.enrich(story, pages=[self.ARNOLD, self.CHOOPAN], metrics={}, gsc_rows=[], today=date(2026, 12, 3))
+        by = {q["query"]: q for q in c["searches"]}
+        self.assertEqual(by["hadi choopan"]["mfo_page"], "/hadi-choopan/")
+        self.assertEqual(by["2027 arnold classic lineup"]["mfo_page"], "/arnold-classic-2027/")
+
+    def test_email_title_and_turned_down_names(self):
+        pick = {"action": "UPDATE", "update_slug": "/x/", "gap": "a long gap line " * 6, "headline": "Short headline",
+                "why_now": "Now.", "deadline": "today", "confidence": "low", "searches": [], "would_change": "-",
+                "angle": "-", "reason": "-"}
+        r = {"day": "2026-12-03", "note": "", "picks": [pick], "rejected": [{"id": "S2", "reason": "off brief"}],
+             "candidates": [{"id": "S2", "entity": "michael caine"}]}
+        self.assertEqual(output.digest_messages(r)[1]["title"], "1. Short headline")
+        md = output.markdown(r)
+        self.assertIn("- Michael Caine: off brief", md)
+        self.assertNotIn("Their own channels", md)
 
 
 class CalendarTests(unittest.TestCase):

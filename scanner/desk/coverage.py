@@ -35,13 +35,17 @@ ANSWER = {
     "retirement": r"\bretire",
     "instagram": r"instagram",
     "results": r"\bresults?\b",
+    "lineup": r"\bline-?\s?ups?\b|who is competing",
 }
 ALIASES = {"how old": "age", "birthday": "age", "born": "age", "how tall": "height", "stage weight": "weight",
            "who won": "winner", "winners": "winner", "girlfriend": "wife", "partner": "wife", "married": "wife",
            "training": "workout", "retire": "retirement", "retired": "retirement", "result": "results",
-           "release": "release date", "come out": "release date", "out": "release date"}
+           "release": "release date", "come out": "release date", "out": "release date",
+           "line-up": "lineup", "line up": "lineup"}
+# Words that don't make a query more specific.
+FILLER = {"routine", "plan", "program", "programme", "guide", "tips", "full", "explained", "fitness", "real", "today"}
 # Event questions that deserve a dedicated page once they become news.
-EVENT = re.compile(r"\b(season \d+|part \d+|cast|release date|trailer|next fight|retirement|world record)\b")
+EVENT = re.compile(r"\b(season \d+|part \d+|cast|release date|trailer|next fight|retirement|world record|lineup)\b")
 
 
 def words(text: str) -> list[str]:
@@ -104,7 +108,12 @@ def check(query: str, page: dict) -> dict:
         # An event ("season 2") must be in the slug: /physical-asia-winner/ had
         # "Season 2?" in its title and still lost the search once news broke.
         return {**out, "status": "primary", "evidence": f"slug /{page.get('slug')}/"}
-    if mod and EVENT.search(mod) is None and mod in ANSWER:
+    # The query's own detail ("35 minute", "61") must be on the page: on 3 Dec
+    # "robert downey jr 35 minute workout" counted as answered by /wing-chun/
+    # because the page says "training".
+    known = set(words(slug)) | set(words(title)) | set(words(heads)) | set(words(mod or "")) | FILLER
+    detail_ok = set(w for w in qwords if w not in known) <= set(words(text))
+    if mod and EVENT.search(mod) is None and mod in ANSWER and detail_ok:
         m = re.search(ANSWER[mod], text, re.I)
         if m:
             start = max(0, m.start() - 60)
@@ -113,7 +122,7 @@ def check(query: str, page: dict) -> dict:
         # A section on an event ("Season 2: what we know") is not enough on its own.
         return {**out, "status": "mentioned" if EVENT.search(mod) else "primary", "evidence": "heading: " + next(
             h for h in page.get("headings") or [] if re.search(rf"\b{re.escape(mod)}\b", h, re.I))}
-    if mod and mod in ANSWER and re.search(ANSWER[mod], text, re.I):
+    if mod and mod in ANSWER and detail_ok and re.search(ANSWER[mod], text, re.I):
         m = re.search(ANSWER[mod], text, re.I)
         return {**out, "status": "mentioned", "evidence": text[max(0, m.start() - 60):m.end() + 40].replace("\n", " ")}
     if not mod and all(w in words(page.get("title")) + words(slug) + words(heads) for w in qwords):

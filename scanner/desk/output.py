@@ -69,9 +69,10 @@ def brief_markdown(pick: dict, n: int) -> str:
     lines += ["", f"Angle: {pick['angle']}", "", "Facts to confirm:"] + [f"- {f}" for f in pick.get("facts_to_confirm") or []]
     if pick.get("sources"):
         lines += ["", "Sources:"] + [f"- {s['label']}: {s['text']} {s['url']}" for s in pick["sources"]]
-    socials = person.get("socials") or []
-    lines += ["", "Their own channels to embed:"] + ([f"- {s['site']}: {s['url']}" for s in socials]
-                                                    or ["- none listed on Wikidata; check their verified accounts"])
+    if person:
+        socials = person.get("socials") or []
+        lines += ["", "Their own channels to embed:"] + ([f"- {s['site']}: {s['url']}" for s in socials]
+                                                        or ["- none listed on Wikidata; check their verified accounts"])
     lines += ["", "Images:"] + [f"- {i['what']}" + (f": {i['url']}" if i.get("url") else "") for i in pick.get("images") or []]
     if pick.get("internal_links"):
         lines += ["", "Link from / to:"] + [f"- {l['url']} ({l['title']})" for l in pick["internal_links"]]
@@ -86,7 +87,8 @@ def markdown(result: dict) -> str:
     if result.get("nothing_today") or not result.get("picks"):
         return "\n".join(head + ["", "Nothing worth writing today."]) + "\n"
     body = [brief_markdown(p, n) for n, p in enumerate(result["picks"], 1)]
-    turned = [f"- {r['id']}: {r['reason']}" for r in result.get("rejected") or []]
+    names = {c["id"]: c.get("entity") for c in result.get("candidates") or []}
+    turned = [f"- {(names.get(r['id']) or r['id']).title()}: {r['reason']}" for r in result.get("rejected") or []]
     tail = ["", "## Turned down", ""] + turned if turned else []
     cost = f"\nDesk cost today: US${result.get('cost_usd', 0):.3f}\n"
     return "\n".join(head) + "\n\n" + "\n\n".join(body) + "\n" + "\n".join(tail) + cost
@@ -119,8 +121,8 @@ def digest_messages(result: dict | None) -> list[dict]:
     for n, p in enumerate(result["picks"], 1):
         best = next((q for q in p.get("searches") or [] if q.get("au") or q.get("us")), None)
         demand = f"\n{best['query']}: AU {_k(best.get('au'))}, US {_k(best.get('us'))}" if best else ""
-        msgs.append({"title": f"{n}. {action_line(p)[:60]}", "priority": 4 if p["deadline"] == "today" else 3,
-                     "message": f"{p['headline']}\n{p['why_now']}{demand}\nDeadline: {p['deadline']} · {p['confidence']} confidence",
+        msgs.append({"title": f"{n}. {p['headline']}", "priority": 4 if p["deadline"] == "today" else 3,
+                     "message": f"{action_line(p)}\n{p['why_now']}{demand}\nDeadline: {p['deadline']} · {p['confidence']} confidence",
                      "tags": ["dart"], "desk_rank": n})
     return msgs
 

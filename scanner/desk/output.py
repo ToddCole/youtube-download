@@ -57,6 +57,27 @@ def headline_demand(pick: dict) -> str:
     return " · ".join(parts)
 
 
+def _aest(stamp: str) -> str:
+    """'2026-12-02T15:06' (UTC) -> '3 Dec 01:06 AEST'."""
+    from datetime import datetime, timedelta
+
+    t = datetime.fromisoformat(stamp[:16]) + timedelta(hours=10)
+    return f"{t.day} {t:%b %H:%M} AEST"
+
+
+def coverage_window(pick: dict) -> str:
+    """When the story's oldest and newest reports came out. 'First seen' alone
+    read as 'when the news broke': on 4 Dec it showed Adesanya's City Kickboxing
+    story (2 Dec), not the opponent switch (3 Dec), which made a same-day pick
+    look a day late."""
+    first, last = pick.get("first_seen"), pick.get("latest")
+    if not first:
+        return ""
+    if not last or last[:16] == first[:16]:
+        return f"Reported: {_aest(first)}"
+    return f"Reports from {_aest(first)} to {_aest(last)}"
+
+
 def demand_lines(pick: dict, limit: int = 4) -> list[str]:
     out = []
     for q in ordered_searches(pick)[:limit]:
@@ -85,8 +106,9 @@ def brief_markdown(pick: dict, n: int) -> str:
     lines = [f"## {n}. {pick['headline']}", "", f"Action: {action_line(pick)}",
              f"Deadline: {pick['deadline']}. Confidence: {pick['confidence']} ({pick['would_change']})", "",
              f"Why now: {pick['why_now']}"]
-    if pick.get("first_seen"):
-        lines.append(f"First seen: {pick['first_seen'].replace('T', ' ')} UTC")
+    when = coverage_window(pick)
+    if when:
+        lines.append(when)
     lines += ["", "Demand:"] + (demand_lines(pick) or ["- no search data yet"])
     if person:
         who = [person.get("name")]

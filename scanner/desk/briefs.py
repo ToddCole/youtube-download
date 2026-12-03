@@ -101,7 +101,8 @@ def build(pick: dict, story: dict, cand: dict | None, pages: list[dict], today: 
             "searches": cand.get("searches") or [], "sources": sources[:6],
             "internal_links": internal_links(story["entity"], pick.get("headline") or "", pages,
                                              f"{SITE}{page}" if page else None),
-            "images": images, "first_seen": cand.get("first_seen")}
+            "images": images, "first_seen": cand.get("first_seen"),
+            "latest": cand.get("latest")}
 
 
 def slugify(text: str) -> str:

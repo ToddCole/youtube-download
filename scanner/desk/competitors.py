@@ -102,6 +102,10 @@ def fetch(day: date, cfg: dict | None = None, get=None, cutoff: datetime | None 
         items = [i for i in items if i["published"] and i["published"][:10] >= floor]  # Google News ignores after: sometimes
         if cutoff:
             items = [i for i in items if i["published"] <= cutoff.isoformat()]
+        # Google News returns relevance order; keep the newest 25, or a busy
+        # outlet's last day falls off (replay of 3 Dec: 22 ESPN and 14 Sherdog
+        # stories from the last 24 hours lost to older ones).
+        items.sort(key=lambda i: i["published"], reverse=True)
         out += items[:25]
     return out
 

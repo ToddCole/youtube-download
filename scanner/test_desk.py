@@ -94,6 +94,13 @@ class Dec3Tests(unittest.TestCase):
                                 {"query": "adesanya kopylov", "au": None, "us": None, "mfo": "none"}]}
         self.assertTrue(output.headline_demand(no_data).startswith("adesanya kopylov: no search data yet · name search"))
 
+    def test_brief_shows_report_window_in_aest(self):
+        self.assertEqual(output.coverage_window({"first_seen": "2026-12-02T15:06", "latest": "2026-12-03T20:52"}),
+                         "Reports from 3 Dec 01:06 AEST to 4 Dec 06:52 AEST")
+        self.assertEqual(output.coverage_window({"first_seen": "2026-12-03T00:11", "latest": "2026-12-03T00:11"}),
+                         "Reported: 3 Dec 10:11 AEST")
+        self.assertEqual(output.coverage_window({}), "")
+
     def test_email_title_and_turned_down_names(self):
         pick = {"action": "UPDATE", "update_slug": "/x/", "gap": "a long gap line " * 6, "headline": "Short headline",
                 "why_now": "Now.", "deadline": "today", "confidence": "low", "searches": [], "would_change": "-",
@@ -155,6 +162,17 @@ class CompetitorTests(unittest.TestCase):
         none = competitors.fetch(date(2026, 11, 24), cfg, get=lambda url: self.RSS,
                                  cutoff=datetime(2026, 11, 23, 8, 0, tzinfo=timezone.utc))
         self.assertEqual(none, [])
+
+    def test_keeps_newest_25_not_googles_first_25(self):
+        old = "".join(f"<item><title>Old {n} - Sherdog</title><link>https://x/o{n}</link>"
+                      f"<pubDate>Sun, 22 Nov 2026 0{n % 10}:00:00 GMT</pubDate></item>" for n in range(30))
+        new = ("<item><title>Fresh one - Sherdog</title><link>https://x/n</link>"
+               "<pubDate>Mon, 23 Nov 2026 19:00:00 GMT</pubDate></item>")
+        cfg = {"body_terms": [], "outlets": [{"name": "Sherdog", "site": "sherdog.com", "terms": "all"}]}
+        got = competitors.fetch(date(2026, 11, 24), cfg, get=lambda url: f"<rss><channel>{old}{new}</channel></rss>",
+                                cutoff=datetime(2026, 11, 23, 20, 5, tzinfo=timezone.utc))
+        self.assertEqual(len(got), 25)
+        self.assertEqual(got[0]["term"], "Fresh one")
 
     def test_news_for_keeps_outlet(self):
         got = competitors.news_for("Tai Tuivasa", date(2026, 11, 24), get=lambda url: self.RSS)

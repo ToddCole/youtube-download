@@ -138,7 +138,8 @@ def enrich(story: dict, *, pages: list[dict], metrics: dict, gsc_rows: list[dict
     best = max((q for q in queries if q["potential_clicks"]), key=lambda q: q["potential_clicks"], default=None)
     return {"id": story["id"], "entity": story["entity"], "kind": story.get("judge_kind") or story["kind"],
             "why_kept": story.get("why"), "person": facts, "signals": signals, "sources": story["sources"],
-            "first_seen": times[0][:16] if times else None, "independent_sources": len(story["sources"]),
+            "first_seen": times[0][:16] if times else None, "latest": times[-1][:16] if times else None,
+            "independent_sources": len(story["sources"]),
             "searches": queries, "best_potential_clicks": best["potential_clicks"] if best else None}
 
 

@@ -662,6 +662,44 @@ def send_digest(force: bool = False, dry_run: bool = False, db_path: Path = TREN
     return f"partly sent ({', '.join(failed)})"
 
 
+def afternoon_messages(desk: dict | None, now: datetime) -> list[dict]:
+    """The afternoon Desk's picks only (trial, 4-11 Dec 2026). Votes use the
+    pick's own rank (11-15) so they don't land on the morning's picks."""
+    if not desk or desk.get("day") != now.strftime("%Y-%m-%d") or desk.get("slot") != "afternoon":
+        return []
+    from desk import output as desk_output
+
+    msgs = []
+    for m in desk_output.digest_messages(desk):
+        n = m.pop("desk_rank", None)
+        pick = (desk.get("picks") or [])[n - 1] if n else None
+        m["actions"] = vote_actions(desk.get("scan_id"), pick.get("rank"), pick.get("entity")) if pick else []
+        msgs.append(m)
+    return msgs
+
+
+def send_afternoon(dry_run: bool = False) -> str:
+    from desk import output as desk_output
+
+    desk = desk_output.load_latest(afternoon=True)
+    messages = afternoon_messages(desk, datetime.now())
+    if not messages:
+        return "no afternoon desk today"
+    briefs = None
+    if desk.get("picks"):
+        briefs = "AFTERNOON DESK: FULL BRIEFS (paste into the writing session)\n\n" + desk_output.markdown(desk)
+    if dry_run:
+        return "\n\n".join(f"[p{m['priority']}] {m['title']}\n{m['message']}" for m in messages) + ("\n\n" + briefs if briefs else "")
+    import os
+
+    import mailer
+
+    pushing, emailing = bool(os.environ.get("NTFY_TOPIC")), mailer.configured()
+    sent = publish(messages) if pushing else 0
+    emailed = mailer.send(*build_email(messages, briefs)) if emailing else False
+    return "sent" if (sent or emailed) else "not sent"
+
+
 def build_email(messages: list[dict], extra: str | None = None) -> tuple[str, str]:
     """The whole digest as one email: subject from the first pick, then
     each notification with its links (ntfy vote buttons don't carry over),
@@ -685,7 +723,12 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="print, don't push")
     parser.add_argument("--force", action="store_true", help="send even if this scan was already sent")
     parser.add_argument("--free", action="store_true", help="no paid scan today: Google and trending items only")
+    parser.add_argument("--afternoon-desk", action="store_true", help="send only the afternoon Desk's picks (trial)")
     args = parser.parse_args()
+    if args.afternoon_desk:
+        result = send_afternoon(dry_run=args.dry_run)
+        print(result)
+        return 0 if result in {"sent", "no afternoon desk today"} or args.dry_run else 1
     result = send_digest(force=args.force, dry_run=args.dry_run, free=args.free)
     print(result)
     return 0 if result in {"sent", "already sent", "nothing to send"} or result.startswith("partly") or args.dry_run else 1

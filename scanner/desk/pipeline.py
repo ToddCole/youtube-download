@@ -27,6 +27,7 @@ class Inputs:
     db_path: object = None       # trend_radar.db override (tests)
     serp: bool = False           # live only: read page one for the top candidates
     lessons: str = ""            # learn.lessons(): how past Desk picks turned out
+    fresh_since: str | None = None   # afternoon run: only stories with a report after this (UTC ISO)
     news_lookup: object = None   # override for tests: (name, day, run_at) -> [items]  # Desk picks of the last 3 days: {day, entity, headline, action}
 
     @property
@@ -90,6 +91,16 @@ def run(inp: Inputs, desk) -> dict:
                 s["items"] += found
                 s["sources"] = sorted({i.get("source") for i in s["items"]})
     log["news_lookups"] = looked
+
+    if inp.fresh_since:
+        # Afternoon run (trial from 4 Dec 2026): only stories with a report since
+        # the morning run; the morning already judged everything older.
+        def newest(st):
+            return max((i.get("published") or i.get("seen_at") or "" for i in st["items"]), default="")
+        before = len(kept)
+        kept = [st for st in kept if newest(st)[:16] > inp.fresh_since[:16]]
+        log["fresh_since"] = inp.fresh_since
+        log["dropped_not_fresh"] = before - len(kept)
 
     keywords = enrich.keywords_for(kept)
     dem = enrich.fetch_demand(keywords, inp.openseo_client, inp.openseo_ledger)

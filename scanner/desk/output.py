@@ -15,6 +15,9 @@ SCANNER_DIR = Path(__file__).resolve().parent.parent
 REPORTS = SCANNER_DIR / "reports"
 MD = REPORTS / "opportunities-latest.md"
 JSON = REPORTS / "opportunities-latest.json"
+AFTERNOON_MD = REPORTS / "opportunities-afternoon.md"
+AFTERNOON_JSON = REPORTS / "opportunities-afternoon.json"
+AFTERNOON_RANK = 10   # afternoon picks are ranked 11-15, so votes don't clash with the morning's
 SITE = "https://mensfitnessonline.com.au"
 
 
@@ -138,7 +141,8 @@ def brief_markdown(pick: dict, n: int) -> str:
 
 def markdown(result: dict) -> str:
     day = result["day"]
-    head = [f"# MFO Opportunity Desk: {day}", "", result.get("note") or ""]
+    label = "Afternoon Desk" if result.get("slot") == "afternoon" else "Opportunity Desk"
+    head = [f"# MFO {label}: {day}", "", result.get("note") or ""]
     if result.get("nothing_today") or not result.get("picks"):
         return "\n".join(head + ["", "Nothing worth writing today."]) + "\n"
     body = [brief_markdown(p, n) for n, p in enumerate(result["picks"], 1)]
@@ -157,21 +161,29 @@ def scan_id(day_iso: str) -> int:
 def write(result: dict) -> tuple[Path, Path]:
     REPORTS.mkdir(exist_ok=True)
     result["scan_id"] = scan_id(result["day"])
+    afternoon = result.get("slot") == "afternoon"
     for n, p in enumerate(result.get("picks") or [], 1):
         p["brief_md"] = brief_markdown(p, n)
-    MD.write_text(markdown(result), encoding="utf-8")
-    JSON.write_text(json.dumps(result, indent=1, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
-    return MD, JSON
+        if afternoon:
+            p["rank"] = AFTERNOON_RANK + n
+    md, js = (AFTERNOON_MD, AFTERNOON_JSON) if afternoon else (MD, JSON)
+    md.write_text(markdown(result), encoding="utf-8")
+    js.write_text(json.dumps(result, indent=1, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
+    return md, js
 
 
 def digest_messages(result: dict | None) -> list[dict]:
     """ntfy messages: one header, then one per pick (short; the full brief is in the .md)."""
     if not result:
         return []
+    pm = result.get("slot") == "afternoon"
     if result.get("nothing_today") or not result.get("picks"):
-        return [{"title": "🗞 Opportunity Desk: nothing worth writing today", "message": result.get("note") or "",
-                 "priority": 3, "tags": ["newspaper"]}]
-    msgs = [{"title": f"🗞 Opportunity Desk: {len(result['picks'])} pick{'s' if len(result['picks']) > 1 else ''} today",
+        title = ("🗞 Afternoon Desk: nothing new since this morning" if pm
+                 else "🗞 Opportunity Desk: nothing worth writing today")
+        return [{"title": title, "message": result.get("note") or "", "priority": 2 if pm else 3, "tags": ["newspaper"]}]
+    n_picks = len(result["picks"])
+    msgs = [{"title": f"🗞 {'Afternoon Desk' if pm else 'Opportunity Desk'}: {n_picks} pick{'s' if n_picks > 1 else ''} "
+                      f"{'since this morning' if pm else 'today'}",
              "message": result.get("note") or "", "priority": 4, "tags": ["newspaper"]}]
     for n, p in enumerate(result["picks"], 1):
         line = headline_demand(p)
@@ -182,8 +194,8 @@ def digest_messages(result: dict | None) -> list[dict]:
     return msgs
 
 
-def load_latest() -> dict | None:
+def load_latest(afternoon: bool = False) -> dict | None:
     try:
-        return json.loads(JSON.read_text(encoding="utf-8"))
+        return json.loads((AFTERNOON_JSON if afternoon else JSON).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None

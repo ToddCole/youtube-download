@@ -247,6 +247,65 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("The person: Alan Ritchson, age 43", md)
 
 
+class AfternoonDeskTests(unittest.TestCase):
+    """Afternoon Desk trial, 4-11 Dec 2026."""
+
+    def test_afternoon_drops_stories_with_nothing_new(self):
+        import os
+        import tempfile
+
+        os.environ["MFO_DESK_OFFLINE"] = "1"
+        page = {"url": f"{SITE}/alan-ritchson-workout/", "slug": "alan-ritchson-workout", "date": "2026-11-23T10:00",
+                "title": "Alan Ritchson workout and diet", "headings": [], "text": "He turns 44 on Saturday."}
+        inp = pipeline.Inputs(run_at=datetime(2026, 11, 27, 6, 5, tzinfo=timezone.utc), pages=[page],
+                              people_cache=PEOPLE, history=[], news_lookup=lambda *a: [],
+                              fresh_since="2026-11-26T21:05:00Z")
+        with tempfile.TemporaryDirectory() as tmp:
+            inp.db_path = Path(tmp) / "none.db"
+            out = pipeline.run(inp, FakeDesk())
+        self.assertEqual(out["picks"], [])
+        self.assertGreater(out["log"]["kept"], 0)
+        self.assertEqual(out["log"]["dropped_not_fresh"], out["log"]["kept"])
+
+    def test_afternoon_written_apart_with_ranks_from_11(self):
+        import tempfile
+        from unittest import mock
+
+        pick = {"action": "NEW PAGE", "update_slug": None, "gap": "", "headline": "H", "why_now": "x", "deadline": "today",
+                "confidence": "low", "searches": [], "would_change": "-", "angle": "-", "reason": "-", "rank": 1,
+                "entity": "kopylov", "sources": []}
+        r = {"day": "2026-12-04", "slot": "afternoon", "note": "", "picks": [pick], "rejected": [], "candidates": []}
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            with mock.patch.multiple(output, REPORTS=t, MD=t / "m.md", JSON=t / "m.json",
+                                     AFTERNOON_MD=t / "a.md", AFTERNOON_JSON=t / "a.json"):
+                md, js = output.write(r)
+                self.assertEqual(js.name, "a.json")
+                self.assertFalse((t / "m.json").exists())
+                saved = output.load_latest(afternoon=True)
+        self.assertEqual(saved["picks"][0]["rank"], 11)
+        self.assertEqual(output.digest_messages(saved)[0]["title"], "🗞 Afternoon Desk: 1 pick since this morning")
+
+        import digest
+        with mock.patch.object(digest, "vote_actions", side_effect=lambda sid, rank, name=None: [(sid, rank)]):
+            msgs = digest.afternoon_messages(saved, datetime(2026, 12, 4, 16, 20))
+            self.assertEqual(msgs[1]["actions"], [(820261204, 11)])
+            self.assertEqual(digest.afternoon_messages({**saved, "slot": None}, datetime(2026, 12, 4, 16, 20)), [])
+
+    def test_trial_switches_itself_off(self):
+        import os
+        from unittest import mock
+
+        import run_cycle
+
+        with mock.patch.dict(os.environ, {"MFO_DESK": "1"}):
+            self.assertTrue(run_cycle.afternoon_desk_due(datetime(2026, 12, 11, 16, 5)))
+            self.assertFalse(run_cycle.afternoon_desk_due(datetime(2026, 12, 12, 16, 5)))
+            self.assertFalse(run_cycle.afternoon_desk_due(datetime(2026, 12, 5, 7, 5)))
+        with mock.patch.dict(os.environ, {"MFO_DESK": ""}):
+            self.assertFalse(run_cycle.afternoon_desk_due(datetime(2026, 12, 5, 16, 5)))
+
+
 class OutputTests(unittest.TestCase):
     def test_nothing_today(self):
         r = {"day": "2026-11-27", "note": "Quiet day.", "nothing_today": True, "picks": []}

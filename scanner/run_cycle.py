@@ -18,7 +18,7 @@ import sqlite3
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -36,6 +36,11 @@ STALE_HOURS = 27
 # Local hours (Mac clock) at which the paid Claude scan runs. Must line up
 # with the launchd 3-hourly grid.
 CLAUDE_HOURS = {7}  # one paid scan a day (13 Nov 2026); the other cycles collect and learn only
+# Afternoon Desk trial (agreed 4 Dec 2026): a second Desk run at the 16:05
+# cycle for news that broke after the morning run. It switches itself off
+# after AFTERNOON_DESK_UNTIL; judge it then and keep or drop it.
+AFTERNOON_DESK_HOUR = 16
+AFTERNOON_DESK_UNTIL = date(2026, 12, 11)
 DESK_URL = "http://127.0.0.1:8090/"
 
 
@@ -143,6 +148,12 @@ def free_slot(flag: bool | None) -> bool:
     return datetime.now().hour in CLAUDE_HOURS
 
 
+def afternoon_desk_due(now: datetime | None = None) -> bool:
+    now = now or datetime.now()
+    return (os.environ.get("MFO_DESK") == "1" and now.hour == AFTERNOON_DESK_HOUR
+            and now.date() <= AFTERNOON_DESK_UNTIL)
+
+
 def claude_enabled(flag: bool | None) -> bool:
     if flag is not None:
         return flag
@@ -196,6 +207,10 @@ def run_cycle(with_claude: bool | None, alert: bool) -> int:
                     steps.append(run_step("desk", [py, "-m", "desk"], 900))
                 if alert and (os.environ.get("NTFY_TOPIC") or mailer.configured()):
                     steps.append(run_step("digest", [py, "digest.py", "--free"], 60))
+            if afternoon_desk_due():
+                steps.append(run_step("desk_afternoon", [py, "-m", "desk", "--afternoon"], 900))
+                if alert and steps[-1]["status"] == "ok" and (os.environ.get("NTFY_TOPIC") or mailer.configured()):
+                    steps.append(run_step("digest_afternoon", [py, "digest.py", "--afternoon-desk"], 60))
             if claude_slot:
                 started = time.time()
                 step = run_step(

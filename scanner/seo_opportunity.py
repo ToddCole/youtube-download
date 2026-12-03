@@ -41,7 +41,7 @@ MFO_PROJECT_ID = os.environ.get("OPENSEO_MFO_PROJECT_ID", "1eb3646f-c3a6-4805-98
 LOCATIONS = {"AU": 2036, "US": 2840}
 CACHE_DAYS = 7
 MAX_QUERIES_PER_PICK = 5
-DEFAULT_DAILY_CREDIT_CAP = 150
+DEFAULT_DAILY_CREDIT_CAP = 250  # 150 until 4 Dec 2026; raised for the afternoon Desk trial (morning run ~130)
 # Rough upper bound per keyword-metrics call, used only for the pre-call cap check.
 EST_CREDITS_PER_CALL = 15
 EST_CREDITS_PER_KEYWORD = 1

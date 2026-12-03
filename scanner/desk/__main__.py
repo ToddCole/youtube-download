@@ -1,4 +1,8 @@
-"""Daily Desk run:  python3 -m desk [--dry-run]
+"""Daily Desk run:  python3 -m desk [--dry-run] [--afternoon]
+
+--afternoon (trial, 4-11 Dec 2026, 16:05 cycle): only stories with a report
+since the morning run, written to opportunities-afternoon.*; the morning's
+picks count as already sent, so it doesn't repeat them.
 
 Runs at the 07:05 cycle (run_cycle.py) when MFO_DESK=1 is set in ../.env (apps/youtube-download/.env), before
 the digest, so the digest opens with the picks. --dry-run builds everything
@@ -20,6 +24,7 @@ def main() -> int:
     settings.load()
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--afternoon", action="store_true")
     args = ap.parse_args()
 
     from desk import competitors, enrich, judge, learn, output, people, pipeline, site
@@ -51,8 +56,11 @@ def main() -> int:
                           competitor_items=competitors.fetch(today, cutoff=run_at),
                           people_spikes=people.watch(pc, today - timedelta(days=1)),
                           openseo_client=client, openseo_ledger=CreditLedger(), recent_sent=recent, serp=True,
-                          lessons=learn.lessons(rows))
+                          lessons=learn.lessons(rows),
+                          fresh_since=morning_run_at(output, run_at) if args.afternoon else None)
     result = pipeline.run(inp, desk)
+    if args.afternoon:
+        result["slot"] = "afternoon"
     result["log"]["errors"] += errors
     if args.dry_run:
         print(output.markdown(result))
@@ -63,6 +71,15 @@ def main() -> int:
     print(json.dumps({"picks": len(result["picks"]), "nothing_today": result["nothing_today"],
                       "cost_usd": result["cost_usd"], "log": result["log"]}))
     return 0
+
+
+def morning_run_at(output, run_at: datetime) -> str:
+    """When this morning's run started (UTC ISO); 9 hours ago if it didn't run."""
+    morning = output.load_latest() or {}
+    today = (run_at + timedelta(hours=10)).date().isoformat()
+    if morning.get("day") == today and morning.get("run_at"):
+        return morning["run_at"]
+    return (run_at - timedelta(hours=9)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 if __name__ == "__main__":

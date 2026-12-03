@@ -80,6 +80,20 @@ class Dec3Tests(unittest.TestCase):
         self.assertEqual(by["hadi choopan"]["mfo_page"], "/hadi-choopan/")
         self.assertEqual(by["2027 arnold classic lineup"]["mfo_page"], "/arnold-classic-2027/")
 
+    def test_email_demand_leads_with_target_not_name(self):
+        pick = {"entity": "ryan gosling", "person": {"name": "Ryan Gosling"},
+                "target_queries": ["ryan gosling starfighter fitness", "ryan gosling workout", "ryan gosling"],
+                "searches": [{"query": "ryan gosling", "au": 90500, "us": 1000000, "mfo": "primary"},
+                             {"query": "ryan gosling starfighter fitness", "au": None, "us": None, "mfo": "gap"},
+                             {"query": "ryan gosling workout", "au": 30, "us": 390, "mfo": "primary"}]}
+        self.assertEqual(output.headline_demand(pick),
+                         "ryan gosling workout: AU 30, US 390 · name search 'ryan gosling': AU 90.5k, US 1000k")
+        self.assertTrue(output.demand_lines(pick)[-1].startswith('- "ryan gosling":'))
+        no_data = {"entity": "israel adesanya", "target_queries": ["adesanya kopylov"],
+                   "searches": [{"query": "israel adesanya", "au": 12100, "us": 110000, "mfo": "none"},
+                                {"query": "adesanya kopylov", "au": None, "us": None, "mfo": "none"}]}
+        self.assertTrue(output.headline_demand(no_data).startswith("adesanya kopylov: no search data yet · name search"))
+
     def test_email_title_and_turned_down_names(self):
         pick = {"action": "UPDATE", "update_slug": "/x/", "gap": "a long gap line " * 6, "headline": "Short headline",
                 "why_now": "Now.", "deadline": "today", "confidence": "low", "searches": [], "would_change": "-",
@@ -318,6 +332,28 @@ class DigestDeskDayTests(unittest.TestCase):
         self.assertEqual(len(near), 1)
         self.assertIn("/elisa-fuliano/", near[0]["message"])
         self.assertNotIn("/tom-holland-height/", near[0]["message"])  # the Desk already picked it
+
+    def test_dropping_page_not_listed_again_as_near_page_one(self):
+        import digest
+
+        home = "https://mensfitnessonline.com.au/"
+        evergreen_ideas = [{"kind": "refresh", "url": home, "title": "Home", "rank": 100,
+                            "queries": [{"query": "mens fitness", "position": 11.7, "impressions": 173}]},
+                           {"kind": "refresh", "url": home + "elisa-fuliano/", "title": "Elisa", "rank": 101,
+                            "queries": [{"query": "elisa fuliano", "position": 9.6, "impressions": 1300}]}]
+        demand = {"drops": [{"query": "mens fitness", "page": home, "position_before": 9.0, "position_now": 13.5,
+                             "impr_per_day_before": 11.4, "impr_per_day_now": 8.7}]}
+        desk = {"day": "2026-11-30", "note": "", "picks": [{"rank": 1, "action": "NEW PAGE", "update_slug": None,
+                "entity": "x", "headline": "X", "why_now": "x", "confidence": "low", "deadline": "today",
+                "sources": [], "searches": []}]}
+        msgs = digest.build_messages({"_free": True, "_scan_id": 920261130, "candidates": []}, {}, None, now=self.NOW,
+                                     evergreen=evergreen_ideas, sent=[], trending={"rows": []}, demand=demand, desk=desk)
+        drop = next(m for m in msgs if m["title"].startswith("⚠️ Dropping"))
+        self.assertIn("refresh the homepage", drop["message"])
+        self.assertNotIn("write a dedicated page", drop["message"])
+        near = next(m for m in msgs if m["title"].startswith("🌲 Pages close"))
+        self.assertNotIn("mens fitness", near["message"])
+        self.assertIn("/elisa-fuliano/", near["message"])
 
     def test_warning_when_switched_on_but_no_picks(self):
         import os

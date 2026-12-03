@@ -24,9 +24,42 @@ def _k(n) -> str:
     return f"{n / 1000:.1f}k".replace(".0k", "k") if n >= 1000 else str(n)
 
 
+def _name(pick: dict) -> str:
+    return ((pick.get("person") or {}).get("name") or pick.get("entity") or "").strip().lower()
+
+
+def ordered_searches(pick: dict) -> list[dict]:
+    """The pick's own target searches first, the bare name last. A name's
+    volume (90.5k for 'ryan gosling') says little about what a workout page
+    will win, so it should not lead (4 Dec 2026)."""
+    name = _name(pick)
+    targets = [t.lower() for t in pick.get("target_queries") or []]
+    def key(q):
+        ql = q["query"].lower()
+        return (ql == name, targets.index(ql) if ql in targets else len(targets))
+    return sorted(pick.get("searches") or [], key=key)
+
+
+def headline_demand(pick: dict) -> str:
+    """One line for the email: the pick's most specific search, then the name's
+    volume, labelled as such."""
+    name = _name(pick)
+    searches = ordered_searches(pick)
+    specific = [q for q in searches if q["query"].lower() != name]
+    best = next((q for q in specific if q.get("au") or q.get("us")), specific[0] if specific else None)
+    named = next((q for q in searches if q["query"].lower() == name and (q.get("au") or q.get("us"))), None)
+    parts = []
+    if best:
+        parts.append(f"{best['query']}: " + (f"AU {_k(best.get('au'))}, US {_k(best.get('us'))}"
+                                            if best.get("au") or best.get("us") else "no search data yet"))
+    if named:
+        parts.append(f"name search '{named['query']}': AU {_k(named.get('au'))}, US {_k(named.get('us'))}")
+    return " · ".join(parts)
+
+
 def demand_lines(pick: dict, limit: int = 4) -> list[str]:
     out = []
-    for q in (pick.get("searches") or [])[:limit]:
+    for q in ordered_searches(pick)[:limit]:
         bits = [f"AU {_k(q.get('au'))}/mo", f"US {_k(q.get('us'))}/mo"]
         if q.get("kd") is not None:
             bits.append(f"KD {q['kd']}")
@@ -119,8 +152,8 @@ def digest_messages(result: dict | None) -> list[dict]:
     msgs = [{"title": f"🗞 Opportunity Desk: {len(result['picks'])} pick{'s' if len(result['picks']) > 1 else ''} today",
              "message": result.get("note") or "", "priority": 4, "tags": ["newspaper"]}]
     for n, p in enumerate(result["picks"], 1):
-        best = next((q for q in p.get("searches") or [] if q.get("au") or q.get("us")), None)
-        demand = f"\n{best['query']}: AU {_k(best.get('au'))}, US {_k(best.get('us'))}" if best else ""
+        line = headline_demand(p)
+        demand = f"\n{line}" if line else ""
         msgs.append({"title": f"{n}. {p['headline']}", "priority": 4 if p["deadline"] == "today" else 3,
                      "message": f"{action_line(p)}\n{p['why_now']}{demand}\nDeadline: {p['deadline']} · {p['confidence']} confidence",
                      "tags": ["dart"], "desk_rank": n})

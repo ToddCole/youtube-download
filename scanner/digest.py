@@ -375,6 +375,15 @@ def top_demand_message(demand: dict | None, sent: list[dict]) -> list[dict]:
              "click": rows[0][0].get("our_page") or rows[0][0].get("url"), "_items": [it for _, it in rows]}]
 
 
+def _drop_advice(page: str) -> str:
+    if page in ("", "/"):
+        # The homepage ranks for broad terms; a news page isn't the answer (4 Dec 2026).
+        return ("Check who outranks us now. For a broad search on the homepage, refresh the homepage "
+                "and point it at the best section pages; don't write a news page for it.")
+    return ("Check who outranks us now. If it's news pages, the search changed intent: "
+            "write a dedicated page and link it from this one.")
+
+
 def drop_messages(demand: dict | None, sent: list[dict]) -> list[dict]:
     """⚠️ searches where our position fell 4+ places in the last 3 days."""
     out = []
@@ -386,8 +395,7 @@ def drop_messages(demand: dict | None, sent: list[dict]) -> list[dict]:
         out.append({"title": f"⚠️ Dropping in Google: {page}",
                     "message": f"'{d['query']}' {_pos(d['position_before'])} → {_pos(d['position_now'])}, "
                                f"{d['impr_per_day_before']} → {d['impr_per_day_now']} impressions a day.\n"
-                               "Check who outranks us now. If it's news pages, the search changed intent: "
-                               "write a dedicated page and link it from this one.",
+                               + _drop_advice(page),
                     "priority": 4, "tags": ["warning"], "click": d.get("page"), "actions": [], "_item": it})
     return out[:3]
 
@@ -423,7 +431,10 @@ def build_messages(scan: dict, scores: dict[int, dict], emerging: dict | None, n
     desk_msgs = desk_messages(desk, now)
     if desk_msgs:
         taken = {"/" + (p.get("update_slug") or "").strip("/") + "/" for p in (desk or {}).get("picks") or []}
-        messages = desk_msgs + drop_messages(demand, sent) + messages
+        drops = drop_messages(demand, sent)
+        # A page already flagged as dropping isn't listed again as near page one.
+        taken |= {m["title"].replace("⚠️ Dropping in Google: ", "") for m in drops}
+        messages = desk_msgs + drops + messages
         messages += near_page_one_message(evergreen, rising_messages(emerging, sent), taken)
         messages += fit_food_messages(scan, scores, sent)
         messages += big_in_australia_message(trending, sent)

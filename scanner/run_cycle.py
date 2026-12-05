@@ -39,8 +39,10 @@ CLAUDE_HOURS = {7}  # one paid scan a day (13 Nov 2026); the other cycles collec
 # Afternoon Desk trial (agreed 4 Dec 2026): a second Desk run at the 16:05
 # cycle for news that broke after the morning run. It switches itself off
 # after AFTERNOON_DESK_UNTIL; judge it then and keep or drop it.
+# Extended 5 Dec 2026 (Todd: 4 Dec picks, dietary guidelines + Schwarzenegger,
+# were top pages next day): 11 Dec -> 18 Dec.
 AFTERNOON_DESK_HOUR = 16
-AFTERNOON_DESK_UNTIL = date(2026, 12, 11)
+AFTERNOON_DESK_UNTIL = date(2026, 12, 18)
 DESK_URL = "http://127.0.0.1:8090/"
 
 
